@@ -1,0 +1,47 @@
+# GMAO OFAS (module Odoo 20)
+
+Complète l'application **Maintenance** d'Odoo pour la phase de post-commissioning.
+
+| Besoin | Où |
+|---|---|
+| Arborescence technique (site, zone, système, sous-système) | Maintenance > Arborescence |
+| Fiche équipement : repère, localisation, criticité A/B/C, sous-équipements, données manquantes | Maintenance > Équipement |
+| Gammes préventives : opérations, périodicité, durée, validation | Maintenance > Gammes préventives |
+| OT numérotés (OT-C / OT-P), compte rendu, opérations à cocher | Fiche d'un OT |
+| Backlog avec situation (attente pièces, arrêt, ressources…) | Maintenance > Backlog |
+| Historique des interventions | Maintenance > Historique |
+
+## Installation
+
+Il faut un Odoo **20** auto-hébergé ou Odoo.sh (Odoo Online n'accepte pas de module Python).
+
+```
+./odoo-bin -d <base> --addons-path=addons,custom_addons -i ofas_gmao --load-language=fr_FR
+```
+
+## Mise en données
+
+1. Importer (import standard d'Odoo) : équipes, catégories, équipements.
+2. Créer l'arborescence, puis affecter la localisation des équipements (filtre ou tri sur le repère,
+   sélection dans la liste, modification groupée).
+3. Maintenance > Configuration > Importer les gammes : fichier des demandes préventives (.xlsx),
+   une ligne par gamme. Ne pas importer ce même fichier comme demandes de maintenance.
+4. Vérifier puis **valider** les gammes. Seules les gammes validées créent des OT.
+
+## Règles de génération des OT préventifs
+
+- Tâche planifiée quotidienne ; OT créé `n` jours avant l'échéance (7 par défaut).
+- Un seul OT ouvert par gamme. Les échéances manquées sont regroupées en un OT en retard.
+- L'échéance suivante est calculée sur le calendrier, pas sur la date de clôture.
+- La clôture d'un OT correctif exige le champ « Travaux réalisés ».
+
+## Pas encore inclus
+
+KPI (MTBF, MTTR, disponibilité, respect du préventif), pièces de rechange et stock, coûts,
+matrice de criticité.
+
+## Tests
+
+```
+./odoo-bin -d <base_de_test> --addons-path=addons,custom_addons -i ofas_gmao --test-enable --test-tags /ofas_gmao --stop-after-init
+```

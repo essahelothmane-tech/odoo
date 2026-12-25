@@ -1,0 +1,143 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="request_view_form" model="ir.ui.view">
+        <field name="name">maintenance.request.form.ofas</field>
+        <field name="model">maintenance.request</field>
+        <field name="inherit_id" ref="maintenance.hr_equipment_request_view_form"/>
+        <field name="arch" type="xml">
+            <xpath expr="//div[hasclass('oe_title')]" position="inside">
+                <div class="text-muted"><field name="ofas_ref"/></div>
+            </xpath>
+            <!-- Un OT issu d'une gamme ne doit pas être aussi « récurrent » : il serait dupliqué. -->
+            <xpath expr="//label[@for='recurring_maintenance']" position="attributes">
+                <attribute name="invisible">maintenance_type == 'corrective' or ofas_gamme_id</attribute>
+            </xpath>
+            <xpath expr="//field[@name='recurring_maintenance']/.." position="attributes">
+                <attribute name="invisible">maintenance_type == 'corrective' or ofas_gamme_id</attribute>
+            </xpath>
+            <field name="maintenance_type" position="after">
+                <field name="ofas_discipline"/>
+                <field name="ofas_backlog_state" invisible="state in ('done', 'cancelled')"/>
+                <field name="ofas_gamme_id" invisible="not ofas_gamme_id"/>
+                <field name="ofas_due_date" invisible="not ofas_due_date"/>
+            </field>
+            <xpath expr="//page[@name='notes']" position="before">
+                <page string="Compte rendu" name="ofas_report">
+                    <group>
+                        <group>
+                            <field name="ofas_symptom"/>
+                            <field name="ofas_cause"/>
+                            <field name="ofas_work_done"/>
+                        </group>
+                        <group>
+                            <field name="ofas_hours" widget="float_time"/>
+                            <field name="ofas_downtime" widget="float_time"/>
+                            <field name="ofas_age_days"/>
+                        </group>
+                    </group>
+                </page>
+                <page string="Opérations" name="ofas_operations" invisible="not ofas_operation_ids">
+                    <field name="ofas_operation_ids">
+                        <list editable="bottom">
+                            <field name="sequence" widget="handle"/>
+                            <field name="name"/>
+                            <field name="component"/>
+                            <field name="done"/>
+                            <field name="note"/>
+                        </list>
+                    </field>
+                </page>
+            </xpath>
+        </field>
+    </record>
+
+    <record id="request_view_search" model="ir.ui.view">
+        <field name="name">maintenance.request.search.ofas</field>
+        <field name="model">maintenance.request</field>
+        <field name="inherit_id" ref="maintenance.hr_equipment_request_view_search"/>
+        <field name="arch" type="xml">
+            <search position="inside">
+                <field name="ofas_ref"/>
+                <field name="ofas_location_id" operator="child_of"/>
+                <separator/>
+                <filter string="Correctif" name="ofas_corrective" domain="[('maintenance_type', '=', 'corrective')]"/>
+                <filter string="Préventif" name="ofas_preventive" domain="[('maintenance_type', '=', 'preventive')]"/>
+                <separator/>
+                <filter string="En retard" name="ofas_late" domain="[('state', 'not in', ['done', 'cancelled']), ('schedule_date', '&lt;', 'today')]"/>
+                <group>
+                    <filter string="Situation backlog" name="ofas_by_backlog" context="{'group_by': 'ofas_backlog_state'}"/>
+                    <filter string="Équipement" name="ofas_by_equipment" context="{'group_by': 'equipment_id'}"/>
+                    <filter string="Localisation" name="ofas_by_location" context="{'group_by': 'ofas_location_id'}"/>
+                    <filter string="Criticité" name="ofas_by_criticality" context="{'group_by': 'ofas_criticality'}"/>
+                    <filter string="Discipline" name="ofas_by_discipline" context="{'group_by': 'ofas_discipline'}"/>
+                </group>
+            </search>
+        </field>
+    </record>
+
+    <record id="backlog_view_list" model="ir.ui.view">
+        <field name="name">maintenance.request.backlog</field>
+        <field name="model">maintenance.request</field>
+        <field name="priority">50</field>
+        <field name="arch" type="xml">
+            <list multi_edit="1">
+                <field name="ofas_ref" width="110px"/>
+                <field name="name"/>
+                <field name="equipment_id"/>
+                <field name="ofas_criticality"/>
+                <field name="maintenance_type"/>
+                <field name="ofas_discipline"/>
+                <field name="priority" widget="priority"/>
+                <field name="ofas_backlog_state"/>
+                <field name="schedule_date"/>
+                <field name="ofas_age_days"/>
+            </list>
+        </field>
+    </record>
+
+    <record id="history_view_list" model="ir.ui.view">
+        <field name="name">maintenance.request.history</field>
+        <field name="model">maintenance.request</field>
+        <field name="priority">51</field>
+        <field name="arch" type="xml">
+            <list create="0">
+                <field name="close_date"/>
+                <field name="ofas_ref"/>
+                <field name="equipment_id"/>
+                <field name="name"/>
+                <field name="maintenance_type"/>
+                <field name="ofas_cause"/>
+                <field name="ofas_work_done"/>
+                <field name="ofas_hours" widget="float_time" sum="Total"/>
+                <field name="ofas_downtime" widget="float_time" sum="Total"/>
+            </list>
+        </field>
+    </record>
+
+    <record id="backlog_action" model="ir.actions.act_window">
+        <field name="name">Backlog</field>
+        <field name="res_model">maintenance.request</field>
+        <field name="view_mode">list,form,pivot</field>
+        <field name="domain">[('state', 'not in', ['done', 'cancelled'])]</field>
+        <field name="context">{'search_default_ofas_by_backlog': 1}</field>
+    </record>
+    <record id="backlog_action_list" model="ir.actions.act_window.view">
+        <field name="act_window_id" ref="backlog_action"/>
+        <field name="view_mode">list</field>
+        <field name="view_id" ref="backlog_view_list"/>
+        <field name="sequence">1</field>
+    </record>
+
+    <record id="history_action" model="ir.actions.act_window">
+        <field name="name">Historique des interventions</field>
+        <field name="res_model">maintenance.request</field>
+        <field name="view_mode">list,form,pivot</field>
+        <field name="domain">[('state', '=', 'done')]</field>
+    </record>
+    <record id="history_action_list" model="ir.actions.act_window.view">
+        <field name="act_window_id" ref="history_action"/>
+        <field name="view_mode">list</field>
+        <field name="view_id" ref="history_view_list"/>
+        <field name="sequence">1</field>
+    </record>
+</odoo>

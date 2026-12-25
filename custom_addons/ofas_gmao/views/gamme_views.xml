@@ -1,0 +1,119 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="gamme_view_list" model="ir.ui.view">
+        <field name="name">ofas.gamme.list</field>
+        <field name="model">ofas.gamme</field>
+        <field name="arch" type="xml">
+            <list multi_edit="1">
+                <header>
+                    <button name="action_validate" type="object" string="Valider"/>
+                    <button name="action_generate_request" type="object" string="Créer les OT"/>
+                </header>
+                <field name="code"/>
+                <field name="name"/>
+                <field name="equipment_id"/>
+                <field name="discipline"/>
+                <field name="team_id"/>
+                <field name="interval"/>
+                <field name="unit"/>
+                <field name="next_date"/>
+                <field name="duration" widget="float_time" sum="Total"/>
+                <field name="state" widget="badge" decoration-success="state == 'validated'" decoration-warning="state == 'draft'"/>
+            </list>
+        </field>
+    </record>
+
+    <record id="gamme_view_form" model="ir.ui.view">
+        <field name="name">ofas.gamme.form</field>
+        <field name="model">ofas.gamme</field>
+        <field name="arch" type="xml">
+            <form>
+                <header>
+                    <button name="action_validate" type="object" string="Valider" class="btn-primary" invisible="state == 'validated'"/>
+                    <button name="action_generate_request" type="object" string="Créer l'OT" class="btn-primary" invisible="state != 'validated'"/>
+                    <button name="action_reset_draft" type="object" string="Remettre à valider" invisible="state == 'draft'"/>
+                    <field name="state" widget="statusbar"/>
+                </header>
+                <sheet>
+                    <widget name="web_ribbon" title="Archivée" bg_color="text-bg-danger" invisible="active"/>
+                    <field name="active" invisible="1"/>
+                    <div class="oe_title"><h1><field name="name" placeholder="ex. Convoyeur - Mécanique - Mensuel"/></h1></div>
+                    <group>
+                        <group>
+                            <field name="code"/>
+                            <field name="equipment_id"/>
+                            <field name="location_id"/>
+                            <field name="discipline"/>
+                            <field name="team_id"/>
+                            <field name="condition"/>
+                            <field name="lockout"/>
+                        </group>
+                        <group>
+                            <label for="interval"/>
+                            <div class="o_row"><field name="interval"/><field name="unit"/></div>
+                            <field name="next_date"/>
+                            <field name="lead_days"/>
+                            <field name="duration" widget="float_time"/>
+                            <field name="workers"/>
+                            <field name="request_count"/>
+                        </group>
+                    </group>
+                    <notebook>
+                        <page string="Opérations" name="operations">
+                            <field name="operation_ids">
+                                <list editable="bottom">
+                                    <field name="sequence" widget="handle"/>
+                                    <field name="name"/>
+                                    <field name="component"/>
+                                </list>
+                            </field>
+                        </page>
+                        <page string="Ordres de travail" name="requests">
+                            <field name="request_ids" readonly="1">
+                                <list>
+                                    <field name="ofas_ref"/>
+                                    <field name="ofas_due_date"/>
+                                    <field name="state"/>
+                                    <field name="close_date"/>
+                                </list>
+                            </field>
+                        </page>
+                    </notebook>
+                </sheet>
+                <chatter/>
+            </form>
+        </field>
+    </record>
+
+    <record id="gamme_view_search" model="ir.ui.view">
+        <field name="name">ofas.gamme.search</field>
+        <field name="model">ofas.gamme</field>
+        <field name="arch" type="xml">
+            <search>
+                <field name="name" filter_domain="['|', ('name', 'ilike', self), ('code', 'ilike', self)]"/>
+                <field name="equipment_id"/>
+                <field name="team_id"/>
+                <filter string="À valider" name="draft" domain="[('state', '=', 'draft')]"/>
+                <filter string="Validées" name="validated" domain="[('state', '=', 'validated')]"/>
+                <separator/>
+                <filter string="Sans échéance" name="no_date" domain="[('next_date', '=', False)]"/>
+                <filter string="Archivées" name="inactive" domain="[('active', '=', False)]"/>
+                <group>
+                    <filter string="Équipement" name="by_equipment" context="{'group_by': 'equipment_id'}"/>
+                    <filter string="Localisation" name="by_location" context="{'group_by': 'location_id'}"/>
+                    <filter string="Discipline" name="by_discipline" context="{'group_by': 'discipline'}"/>
+                    <filter string="Unité de périodicité" name="by_unit" context="{'group_by': 'unit'}"/>
+                </group>
+            </search>
+        </field>
+    </record>
+
+    <record id="gamme_action" model="ir.actions.act_window">
+        <field name="name">Gammes préventives</field>
+        <field name="res_model">ofas.gamme</field>
+        <field name="view_mode">list,form</field>
+        <field name="help" type="html">
+            <p class="o_view_nocontent_smiling_face">Créez ou importez vos gammes préventives</p>
+        </field>
+    </record>
+</odoo>

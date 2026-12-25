@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="gamme_import_view_form" model="ir.ui.view">
+        <field name="name">ofas.gamme.import.form</field>
+        <field name="model">ofas.gamme.import</field>
+        <field name="arch" type="xml">
+            <form>
+                <p invisible="report">
+                    Importez d'abord les équipes et les équipements, puis le canevas des demandes préventives
+                    (une ligne par gamme). Les gammes arrivent « À valider » et ne créent aucun OT avant validation.
+                </p>
+                <group>
+                    <field name="file" options="{'accepted_file_extensions': '.xlsx'}" invisible="report"/>
+                    <field name="report" invisible="not report" nolabel="1" colspan="2"/>
+                </group>
+                <footer>
+                    <button name="action_import" type="object" string="Importer" class="btn-primary" invisible="report"/>
+                    <button string="Fermer" special="cancel"/>
+                </footer>
+            </form>
+        </field>
+    </record>
+
+    <record id="gamme_import_action" model="ir.actions.act_window">
+        <field name="name">Importer les gammes</field>
+        <field name="res_model">ofas.gamme.import</field>
+        <field name="view_mode">form</field>
+        <field name="target">new</field>
+    </record>
+</odoo>

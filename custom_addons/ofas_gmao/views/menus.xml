@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <menuitem id="menu_backlog" name="Backlog" parent="maintenance.menu_maintenance_title"
+              action="backlog_action" sequence="1"/>
+    <menuitem id="menu_history" name="Historique" parent="maintenance.menu_maintenance_title"
+              action="history_action" sequence="1"/>
+    <menuitem id="menu_gamme" name="Gammes préventives" parent="maintenance.menu_maintenance_title"
+              action="gamme_action" sequence="2"/>
+    <menuitem id="menu_location" name="Arborescence" parent="maintenance.menu_maintenance_title"
+              action="location_action" sequence="2"/>
+    <menuitem id="menu_gamme_import" name="Importer les gammes" parent="maintenance.menu_maintenance_configuration"
+              action="gamme_import_action" sequence="10"/>
+</odoo>

@@ -1,0 +1,89 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="equipment_gamme_action" model="ir.actions.act_window">
+        <field name="name">Gammes préventives</field>
+        <field name="res_model">ofas.gamme</field>
+        <field name="view_mode">list,form</field>
+        <field name="domain">[('equipment_id', '=', active_id)]</field>
+        <field name="context">{'default_equipment_id': active_id}</field>
+    </record>
+
+    <record id="equipment_view_form" model="ir.ui.view">
+        <field name="name">maintenance.equipment.form.ofas</field>
+        <field name="model">maintenance.equipment</field>
+        <field name="inherit_id" ref="maintenance.hr_equipment_view_form"/>
+        <field name="arch" type="xml">
+            <xpath expr="//div[@name='button_box']" position="inside">
+                <button name="%(equipment_gamme_action)d" type="action" class="oe_stat_button" icon="event">
+                    <field name="ofas_gamme_count" widget="statinfo" string="Gammes"/>
+                </button>
+            </xpath>
+            <xpath expr="//group[@name='service_info_group']" position="before">
+                <div class="alert alert-warning" role="alert" invisible="ofas_complete">
+                    Fiche à compléter : <field name="ofas_missing" readonly="1" class="oe_inline"/>
+                </div>
+                <field name="ofas_complete" invisible="1"/>
+                <group>
+                    <group>
+                        <field name="ofas_tag"/>
+                        <field name="ofas_location_id"/>
+                    </group>
+                    <group>
+                        <field name="ofas_criticality"/>
+                        <field name="ofas_parent_id"/>
+                    </group>
+                </group>
+            </xpath>
+            <xpath expr="//notebook" position="inside">
+                <page string="Sous-équipements" name="ofas_children">
+                    <field name="ofas_child_ids" readonly="1">
+                        <list>
+                            <field name="ofas_tag"/>
+                            <field name="name"/>
+                            <field name="ofas_criticality"/>
+                        </list>
+                    </field>
+                </page>
+            </xpath>
+        </field>
+    </record>
+
+    <record id="equipment_view_list" model="ir.ui.view">
+        <field name="name">maintenance.equipment.list.ofas</field>
+        <field name="model">maintenance.equipment</field>
+        <field name="inherit_id" ref="maintenance.hr_equipment_view_tree"/>
+        <field name="arch" type="xml">
+            <list position="attributes">
+                <attribute name="multi_edit">1</attribute>
+                <attribute name="string">Équipements</attribute>
+            </list>
+            <field name="name" position="before">
+                <field name="ofas_tag"/>
+            </field>
+            <field name="name" position="after">
+                <field name="ofas_location_id"/>
+                <field name="ofas_criticality"/>
+                <field name="ofas_missing"/>
+            </field>
+        </field>
+    </record>
+
+    <record id="equipment_view_search" model="ir.ui.view">
+        <field name="name">maintenance.equipment.search.ofas</field>
+        <field name="model">maintenance.equipment</field>
+        <field name="inherit_id" ref="maintenance.hr_equipment_view_search"/>
+        <field name="arch" type="xml">
+            <search position="inside">
+                <field name="ofas_tag"/>
+                <field name="ofas_location_id" operator="child_of"/>
+                <separator/>
+                <filter string="Fiches à compléter" name="ofas_incomplete" domain="[('ofas_complete', '=', False)]"/>
+                <filter string="Criticité A" name="ofas_critical" domain="[('ofas_criticality', '=', 'a')]"/>
+                <group>
+                    <filter string="Localisation" name="ofas_by_location" context="{'group_by': 'ofas_location_id'}"/>
+                    <filter string="Criticité" name="ofas_by_criticality" context="{'group_by': 'ofas_criticality'}"/>
+                </group>
+            </search>
+        </field>
+    </record>
+</odoo>
