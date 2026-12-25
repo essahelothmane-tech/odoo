@@ -1,0 +1,73 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="location_view_hierarchy" model="ir.ui.view">
+        <field name="name">ofas.location.hierarchy</field>
+        <field name="model">ofas.location</field>
+        <field name="arch" type="xml">
+            <hierarchy child_field="child_ids">
+                <field name="name"/>
+                <field name="code"/>
+                <field name="equipment_count"/>
+                <templates>
+                    <t t-name="hierarchy-box">
+                        <div class="o_hierarchy_node_header text-center fw-bold"><field name="code"/></div>
+                        <div class="o_hierarchy_node_body text-center">
+                            <div><field name="name"/></div>
+                            <div class="text-muted"><field name="equipment_count"/> équipement(s)</div>
+                        </div>
+                    </t>
+                </templates>
+            </hierarchy>
+        </field>
+    </record>
+
+    <record id="location_view_list" model="ir.ui.view">
+        <field name="name">ofas.location.list</field>
+        <field name="model">ofas.location</field>
+        <field name="arch" type="xml">
+            <list>
+                <field name="complete_name"/>
+                <field name="code"/>
+                <field name="name"/>
+                <field name="level"/>
+                <field name="parent_id"/>
+                <field name="equipment_count"/>
+            </list>
+        </field>
+    </record>
+
+    <record id="location_view_form" model="ir.ui.view">
+        <field name="name">ofas.location.form</field>
+        <field name="model">ofas.location</field>
+        <field name="arch" type="xml">
+            <form>
+                <sheet>
+                    <div class="oe_button_box" name="button_box">
+                        <button name="action_view_equipment" type="object" class="oe_stat_button" icon="inventory_2">
+                            <field name="equipment_count" widget="statinfo" string="Équipements"/>
+                        </button>
+                    </div>
+                    <group>
+                        <group>
+                            <field name="code"/>
+                            <field name="name"/>
+                        </group>
+                        <group>
+                            <field name="level"/>
+                            <field name="parent_id"/>
+                        </group>
+                    </group>
+                </sheet>
+            </form>
+        </field>
+    </record>
+
+    <record id="location_action" model="ir.actions.act_window">
+        <field name="name">Arborescence technique</field>
+        <field name="res_model">ofas.location</field>
+        <field name="view_mode">list,hierarchy,form</field>
+        <field name="help" type="html">
+            <p class="o_view_nocontent_smiling_face">Créez le site, puis les zones et les systèmes</p>
+        </field>
+    </record>
+</odoo>

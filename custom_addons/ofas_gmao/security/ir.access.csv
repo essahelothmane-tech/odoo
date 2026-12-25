@@ -1,0 +1,11 @@
+id,name,model_id,group_id/id,operation,domain
+access_location_user,location user,ofas.location,base.group_user,r,
+access_location_manager,location manager,ofas.location,maintenance.group_equipment_manager,crud,
+access_gamme_user,gamme user,ofas.gamme,base.group_user,r,
+access_gamme_manager,gamme manager,ofas.gamme,maintenance.group_equipment_manager,crud,
+gamme_company_rule,gamme multi-company,ofas.gamme,,crud,"[('company_id', 'in', company_ids + [False])]"
+access_gamme_op_user,gamme operation user,ofas.gamme.operation,base.group_user,r,
+access_gamme_op_manager,gamme operation manager,ofas.gamme.operation,maintenance.group_equipment_manager,crud,
+access_request_op_user,request operation user,ofas.request.operation,base.group_user,crud,"['|', '|', ('request_id.owner_user_id', '=', user.id), ('request_id.message_partner_ids', 'in', [user.partner_id.id]), ('request_id.user_ids', 'in', user.id)]"
+access_request_op_manager,request operation manager,ofas.request.operation,maintenance.group_equipment_manager,crud,
+access_gamme_import,gamme import,ofas.gamme.import,maintenance.group_equipment_manager,crud,
