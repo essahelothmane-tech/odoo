@@ -7,7 +7,9 @@ Complète l'application **Maintenance** d'Odoo pour la phase de post-commissioni
 | Arborescence technique (site, zone, système, sous-système) | Maintenance > Arborescence |
 | Fiche équipement : repère, localisation, criticité A/B/C, sous-équipements, données manquantes | Maintenance > Équipement |
 | Gammes préventives : opérations, périodicité, durée, validation | Maintenance > Gammes préventives |
-| OT numérotés (OT-C / OT-P), compte rendu, opérations à cocher | Fiche d'un OT |
+| OT numérotés (OT-C / OT-P), compte rendu | Fiche d'un OT |
+| Check-list : conforme / anomalie / non applicable, mesures avec limites | Onglet « Check-list » de la gamme et de l'OT |
+| Demande d'intervention automatique sur anomalie (réglable ligne par ligne) | Colonne « DI si anomalie » de la gamme |
 | Backlog avec situation (attente pièces, arrêt, ressources…) | Maintenance > Backlog |
 | Historique des interventions | Maintenance > Historique |
 

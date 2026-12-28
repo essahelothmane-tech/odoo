@@ -71,6 +71,46 @@ class TestOfasGmao(TransactionCase):
         self.env['ofas.gamme']._cron_generate_requests()
         self.assertEqual(len(gamme.request_ids), 2)
 
+    def test_checklist_anomaly_creates_one_intervention_request(self):
+        gamme = self._gamme(operation_ids=[
+            fields.Command.create({'name': 'Contrôle visuel', 'component': 'Bande'}),
+            fields.Command.create({'name': 'Température palier', 'check_type': 'measure', 'uom': '°C',
+                                   'use_max': True, 'max_value': 70}),
+            fields.Command.create({'name': 'Sans demande', 'create_di': False}),
+        ])
+        gamme.action_validate()
+        request = gamme._generate_request()
+        visual, temperature, silent = request.ofas_operation_ids
+        self.assertEqual((temperature.check_type, temperature.max_value), ('measure', 70))
+        temperature.value = '65,5'
+        self.assertEqual(temperature.result, 'ok')
+        self.assertFalse(request.ofas_anomaly_ids)
+        temperature.value = '82'
+        self.assertEqual(temperature.result, 'anomaly')
+        temperature.result = 'ok'
+        self.assertEqual(temperature.result, 'anomaly')
+        visual.write({'result': 'anomaly', 'note': 'Déchirure'})
+        visual.write({'result': 'anomaly'})
+        silent.result = 'anomaly'
+        self.assertEqual(len(request.ofas_anomaly_ids), 2)
+        di = visual.anomaly_request_id
+        self.assertEqual((di.maintenance_type, di.equipment_id, di.ofas_source_request_id),
+                         ('corrective', self.equipment, request))
+        self.assertIn('Déchirure', di.ofas_symptom)
+        self.assertTrue(di.ofas_ref.startswith('OT-C-'))
+        with self.assertRaises(ValidationError):
+            temperature.value = 'chaud'
+
+    def test_technician_anomaly_creates_request(self):
+        user = new_test_user(self.env, login='ofas_tech', groups='base.group_user')
+        request = self.env['maintenance.request'].create({
+            'name': 'Ronde exemple', 'equipment_id': self.equipment.id, 'user_ids': [fields.Command.set(user.ids)],
+            'ofas_operation_ids': [fields.Command.create({'name': 'Fuite'})],
+        })
+        line = request.with_user(user).ofas_operation_ids
+        line.result = 'anomaly'
+        self.assertEqual(line.anomaly_request_id.sudo().owner_user_id, user)
+
     def test_corrective_needs_report_to_close(self):
         request = self.env['maintenance.request'].create({'name': 'Panne exemple', 'equipment_id': self.equipment.id})
         self.assertTrue(request.ofas_ref.startswith('OT-C-'))

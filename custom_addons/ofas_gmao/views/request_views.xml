@@ -5,6 +5,14 @@
         <field name="model">maintenance.request</field>
         <field name="inherit_id" ref="maintenance.hr_equipment_request_view_form"/>
         <field name="arch" type="xml">
+            <xpath expr="//sheet" position="inside">
+                <div class="oe_button_box" name="button_box">
+                    <button name="action_view_ofas_anomalies" type="object" class="oe_stat_button"
+                            icon="warning" invisible="not ofas_anomaly_count">
+                        <field name="ofas_anomaly_count" widget="statinfo" string="Anomalies"/>
+                    </button>
+                </div>
+            </xpath>
             <xpath expr="//div[hasclass('oe_title')]" position="inside">
                 <div class="text-muted"><field name="ofas_ref"/></div>
             </xpath>
@@ -17,6 +25,7 @@
             </xpath>
             <field name="maintenance_type" position="after">
                 <field name="ofas_discipline"/>
+                <field name="ofas_source_request_id" invisible="not ofas_source_request_id"/>
                 <field name="ofas_backlog_state" invisible="state in ('done', 'cancelled')"/>
                 <field name="ofas_gamme_id" invisible="not ofas_gamme_id"/>
                 <field name="ofas_due_date" invisible="not ofas_due_date"/>
@@ -36,15 +45,44 @@
                         </group>
                     </group>
                 </page>
-                <page string="Opérations" name="ofas_operations" invisible="not ofas_operation_ids">
-                    <field name="ofas_operation_ids">
+                <page string="Check-list" name="ofas_operations" invisible="not ofas_operation_ids">
+                    <field name="ofas_operation_ids" mode="list,kanban">
+                        <!-- sur téléphone : une carte par contrôle, à toucher pour saisir -->
+                        <kanban>
+                            <field name="sequence"/>
+                            <templates>
+                                <t t-name="card">
+                                    <field name="name" class="fw-bold"/>
+                                    <field name="component" class="text-muted"/>
+                                    <div t-if="record.limits.raw_value">Limites : <field name="limits"/></div>
+                                    <div t-if="record.value.raw_value">Valeur : <field name="value"/></div>
+                                    <field name="result" widget="badge" decoration-danger="result == 'anomaly'" decoration-success="result == 'ok'"/>
+                                </t>
+                            </templates>
+                        </kanban>
                         <list editable="bottom">
                             <field name="sequence" widget="handle"/>
                             <field name="name"/>
-                            <field name="component"/>
-                            <field name="done"/>
+                            <field name="component" optional="show"/>
+                            <field name="check_type" column_invisible="True"/>
+                            <field name="value" readonly="check_type != 'measure'"/>
+                            <field name="limits"/>
+                            <field name="result" decoration-danger="result == 'anomaly'" decoration-success="result == 'ok'"/>
                             <field name="note"/>
+                            <field name="anomaly_request_id"/>
                         </list>
+                        <form>
+                            <group>
+                                <field name="name" readonly="1"/>
+                                <field name="component" readonly="1"/>
+                                <field name="check_type" invisible="1"/>
+                                <field name="limits" readonly="1" invisible="not limits"/>
+                                <field name="value" invisible="check_type != 'measure'"/>
+                                <field name="result" widget="radio"/>
+                                <field name="note"/>
+                                <field name="anomaly_request_id" invisible="not anomaly_request_id"/>
+                            </group>
+                        </form>
                     </field>
                 </page>
             </xpath>

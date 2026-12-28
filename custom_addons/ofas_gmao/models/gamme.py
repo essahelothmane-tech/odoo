@@ -4,7 +4,7 @@ import pytz
 from dateutil.relativedelta import relativedelta
 
 from odoo import api, fields, models
-from odoo.exceptions import UserError
+from odoo.exceptions import UserError, ValidationError
 
 DISCIPLINES = [
     ('mechanical', 'Mécanique'),
@@ -12,6 +12,8 @@ DISCIPLINES = [
     ('instrumentation', 'Instrumentation'),
     ('other', 'Autre'),
 ]
+# Réglages de contrôle recopiés de la gamme vers l'OT
+CHECK_FIELDS = ('check_type', 'uom', 'use_min', 'min_value', 'use_max', 'max_value', 'create_di')
 
 
 class OfasGamme(models.Model):
@@ -85,6 +87,7 @@ class OfasGamme(models.Model):
             'schedule_end': start + relativedelta(seconds=round((self.duration or 1) * 3600)),
             'ofas_operation_ids': [fields.Command.create({
                 'sequence': op.sequence, 'name': op.name, 'component': op.component,
+                **{field: op[field] for field in CHECK_FIELDS},
             }) for op in self.operation_ids],
         }
         if self.team_id:
@@ -142,3 +145,18 @@ class OfasGammeOperation(models.Model):
     sequence = fields.Integer(default=10)
     name = fields.Char('Opération', required=True)
     component = fields.Char('Organe / composant')
+    check_type = fields.Selection(
+        [('check', 'Conforme / Anomalie'), ('measure', 'Mesure')],
+        'Type de contrôle', required=True, default='check')
+    uom = fields.Char('Unité')
+    use_min = fields.Boolean('Limite basse')
+    min_value = fields.Float('Mini')
+    use_max = fields.Boolean('Limite haute')
+    max_value = fields.Float('Maxi')
+    create_di = fields.Boolean('DI si anomalie', default=True)
+
+    @api.constrains('use_min', 'min_value', 'use_max', 'max_value')
+    def _check_limits(self):
+        for operation in self:
+            if operation.use_min and operation.use_max and operation.min_value > operation.max_value:
+                raise ValidationError("La limite basse dépasse la limite haute : " + operation.name)

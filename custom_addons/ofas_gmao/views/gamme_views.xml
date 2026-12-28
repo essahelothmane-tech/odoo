@@ -59,12 +59,19 @@
                         </group>
                     </group>
                     <notebook>
-                        <page string="Opérations" name="operations">
+                        <page string="Check-list" name="operations">
                             <field name="operation_ids">
                                 <list editable="bottom">
                                     <field name="sequence" widget="handle"/>
                                     <field name="name"/>
                                     <field name="component"/>
+                                    <field name="check_type"/>
+                                    <field name="uom" invisible="check_type != 'measure'"/>
+                                    <field name="use_min" optional="show" invisible="check_type != 'measure'"/>
+                                    <field name="min_value" invisible="check_type != 'measure' or not use_min"/>
+                                    <field name="use_max" optional="show" invisible="check_type != 'measure'"/>
+                                    <field name="max_value" invisible="check_type != 'measure' or not use_max"/>
+                                    <field name="create_di" widget="boolean_toggle"/>
                                 </list>
                             </field>
                         </page>
