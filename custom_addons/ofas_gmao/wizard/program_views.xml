@@ -14,6 +14,7 @@
                     <field name="include_daily"/>
                     <field name="daily_month" invisible="include_daily"/>
                     <field name="work_saturday"/>
+                    <field name="replan"/>
                 </group>
                 <field name="report" invisible="not report" nolabel="1"/>
                 <footer>

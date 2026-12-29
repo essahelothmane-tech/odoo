@@ -195,6 +195,25 @@ class TestOfasGmao(TransactionCase):
         daily._skip_programmed()
         self.assertEqual(daily.next_date, fields.Date.to_date(f'{year}-02-01'))
 
+    def test_annual_program_timetable_capacity_and_replan(self):
+        year = self.today.year + 1
+        self.team.write({'ofas_headcount': 1})
+        gammes = self.env['ofas.gamme']
+        for _index in range(3):
+            gammes |= self._gamme(unit='month', duration=2)
+        daily = self._gamme(unit='day', duration=1) | self._gamme(unit='day', duration=1)
+        (gammes | daily).action_validate()
+        self.env['ofas.program'].create({'year': year, 'daily_month': '1'}).action_generate()
+        january = fields.Date.to_date(f'{year}-01-10')
+        starts = daily.request_ids.filtered(lambda r: r.ofas_due_date == january).mapped('schedule_date')
+        self.assertEqual(len(set(starts)), 2, 'une seule personne : les deux tournées se suivent')
+        before = (gammes | daily).request_ids
+        self.env['ofas.program'].create({'year': year, 'daily_month': '1', 'replan': True}).action_generate()
+        self.assertEqual((gammes | daily).request_ids, before)
+        data = self.env['ofas.planning'].get_data(january, team_id=self.team.id)
+        self.assertEqual(data['capacity'][0]['available'], 8)
+        self.assertEqual(data['capacity'][0]['days'][6], {'hours': 2, 'rate': 25})
+
     def test_import(self):
         book = openpyxl.Workbook()
         sheet = book.active

@@ -42,8 +42,24 @@ class OfasPlanning(models.AbstractModel):
             for row in zone_rows:
                 number += 1
                 row['number'] = number
+        capacity = []
+        domain = [('ofas_headcount', '>', 0)]
+        if team_id:
+            domain.append(('id', '=', team_id))
+        for team in self.env['maintenance.team'].search(domain):
+            available = team.ofas_headcount * team.ofas_day_hours
+            hours = [sum(row['cells'][index]['hours'] for row in rows.values()
+                         if row['cells'][index] and row['cells'][index]['team'] == team.id)
+                     for index in range(len(days))]
+            capacity.append({
+                'name': team.name,
+                'headcount': team.ofas_headcount,
+                'available': available,
+                'days': [{'hours': value, 'rate': round(100 * value / available)} for value in hours],
+            })
         today = fields.Date.context_today(self)
         return {
+            'capacity': capacity,
             'start': days[0],
             'end': days[-1],
             'weeks': weeks,
@@ -131,6 +147,7 @@ class OfasPlanning(models.AbstractModel):
             for index, day in enumerate(days):
                 if first <= day <= last:
                     row['cells'][index] = {
+                        'team': request.maintenance_team_id.id,
                         'status': 'done' if request.state == 'done' else 'planned',
                         'hours': hours,
                         'title': f'{request.ofas_ref} - {request.name}',
@@ -165,6 +182,7 @@ class OfasPlanning(models.AbstractModel):
                     )
                     index = (due - days[0]).days
                     row['cells'][index] = row['cells'][index] or {
+                        'team': gamme.team_id.id,
                         'status': 'forecast',
                         'hours': gamme.duration * (gamme.workers or 1),
                         'title': f'Prévision - {gamme.name}',

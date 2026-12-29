@@ -95,6 +95,14 @@
                                 </th>
                             </tr>
                         </thead>
+                        <tbody t-if="data['capacity']">
+                            <tr t-foreach="data['capacity']" t-as="team" class="load">
+                                <th colspan="6">Taux de charge · <t t-out="team['name']"/> (<t t-out="team['headcount']"/> pers., <t t-out="'%.0f' % team['available']"/> h/jour)</th>
+                                <td t-foreach="team['days']" t-as="day" t-attf-class="day {{ 'weekend' if data['days'][day_index]['weekend'] else '' }} {{ 'over' if day['rate'] > 100 else '' }}">
+                                    <b><t t-out="day['rate']"/> %</b><small><t t-out="'%.0f' % day['hours']"/> h</small>
+                                </td>
+                            </tr>
+                        </tbody>
                         <tbody t-foreach="data['zones']" t-as="zone">
                             <tr class="zone">
                                 <th t-att-colspan="6 + len(data['days'])">

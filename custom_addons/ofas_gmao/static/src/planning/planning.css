@@ -61,3 +61,9 @@ footer { margin: 8px 24px; padding-top: 6px; border-top: 1px solid var(--line); 
     .resources, .duration, .kind, .num { display: table-cell; }
     .task { min-width: 0; }
 }
+
+/* taux de charge par métier */
+tr.load th { text-align: right; font-weight: 600; background: #f4f8f1; }
+tr.load td { text-align: center; line-height: 1.2; background: #f4f8f1; }
+tr.load td small { display: block; color: #6b7280; }
+tr.load td.over { background: #fde2e2; color: #b91c1c; }

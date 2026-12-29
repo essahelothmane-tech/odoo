@@ -25,6 +25,7 @@ class OfasProgram(models.TransientModel):
             'Septembre', 'Octobre', 'Novembre', 'Décembre'), start=1)],
         'Quotidiennes sur un mois')
     work_saturday = fields.Boolean('Planifier aussi le samedi')
+    replan = fields.Boolean('Replanifier le programme existant')
     report = fields.Text('Compte rendu', readonly=True)
 
     def _workday(self, day, gamme_is_daily):
@@ -51,42 +52,93 @@ class OfasProgram(models.TransientModel):
             due = first + step * count
         return result
 
-    def _level(self, gammes):
-        """Choisit pour chaque gamme la date de départ qui charge le moins son équipe.
+    def _level(self, gammes, load=None):
+        """Répartit les gammes sur les jours travaillés pour aplanir la charge de chaque métier.
 
-        Les gammes les plus lourdes sont placées en premier ; les départs possibles
-        couvrent la première période de la gamme (un mois pour une gamme mensuelle).
+        À charge égale, les équipements d'une même famille sont placés sur des jours
+        différents. Les gammes hebdomadaires gardent un jour fixe ; à partir du mois,
+        chaque échéance peut glisser de quelques jours vers un creux du planning.
         """
-        load = defaultdict(float)
+        load = defaultdict(float) if load is None else load
+        family = defaultdict(float)
         plan = {}
-        start = date(self.year, 1, 1)
+        start, end = date(self.year, 1, 1), date(self.year, 12, 31)
+        last = 5 if self.work_saturday else 4
+        workdays = [day for day in (start + timedelta(days=i) for i in range((end - start).days + 1))
+                    if day.weekday() <= last]
 
         def weight(gamme):
             return (gamme.duration or 0.25) * (gamme.workers or 1)
 
-        for gamme in gammes.sorted(lambda g: (-weight(g), g.code or '', g.id)):
-            period = (start + relativedelta(**{f'{gamme.unit}s': gamme.interval}) - start).days
-            candidates = [start + timedelta(days=i) for i in range(min(period, 365))]
-            if not (gamme.unit == 'day' and gamme.interval == 1):
-                last = 5 if self.work_saturday else 4
-                candidates = [day for day in candidates if day.weekday() <= last] or candidates
-            candidates = candidates[::max(len(candidates) // MAX_CANDIDATES, 1)]
-            team = gamme.team_id.id
-            days = min(
-                (self._occurrences(gamme, first) for first in candidates),
-                key=lambda dates: (
-                    max((load[team, day] for day in dates), default=0),
-                    sum(load[team, day] for day in dates) / (len(dates) or 1),
-                ),
-            )
+        def period(gamme):
+            return (start + relativedelta(**{f'{gamme.unit}s': gamme.interval}) - start).days
+
+        # d'abord les rythmes courts, peu déplaçables ; les autres comblent les creux
+        for gamme in gammes.sorted(lambda g: (
+                period(g) >= 28, -weight(g), g.equipment_id.category_id.id, g.code or '', g.id)):
+            team, category = gamme.team_id.id, gamme.equipment_id.category_id.id
+            length = period(gamme)
+
+            def cost(day):
+                return load[team, day], family[category, day]
+
+            if length == 1:
+                days = self._occurrences(gamme, start)
+            elif length < 28:
+                candidates = [day for day in workdays if (day - start).days < length] or [start]
+                candidates = candidates[::max(len(candidates) // MAX_CANDIDATES, 1)]
+                days = min(
+                    (self._occurrences(gamme, first) for first in candidates),
+                    key=lambda dates: (
+                        max((load[team, day] for day in dates), default=0),
+                        sum(load[team, day] for day in dates) / (len(dates) or 1),
+                        sum(family[category, day] for day in dates) / (len(dates) or 1),
+                    ),
+                )
+            else:
+                step = relativedelta(**{f'{gamme.unit}s': gamme.interval})
+                flex = 7 if length < 60 else 14
+                first = min((day for day in workdays if (day - start).days < length), key=cost)
+                days, count, theoretical = [first], 1, first + step
+                while theoretical <= end:
+                    window = [day for day in workdays if abs((day - theoretical).days) <= flex]
+                    days.append(min(window, key=lambda d: (*cost(d), abs((d - theoretical).days))))
+                    count += 1
+                    theoretical = first + step * count
             for day in days:
                 load[team, day] += weight(gamme)
+                family[category, day] += weight(gamme)
             plan[gamme.id] = days
         return plan, load
 
-    def _schedule(self, gamme, day):
+    def _timetable(self, gammes, plan):
+        """Heure de début de chaque intervention, en enchaînant le travail de chaque personne.
+
+        Dans une équipe, la charge du jour est partagée entre les personnes disponibles ;
+        chacune enchaîne les équipements d'une même famille à partir de 08:00.
+        """
+        work = defaultdict(list)
+        for gamme in gammes:
+            for day in plan[gamme.id]:
+                work[gamme.team_id, day].append(gamme)
+        offsets = {}
+        for (team, day), items in work.items():
+            if team.ofas_headcount <= 0:
+                continue
+            share = sum((g.duration or 0.25) * (g.workers or 1) for g in items) / team.ofas_headcount
+            elapsed = 0.0
+            for gamme in sorted(items, key=lambda g: (g.equipment_id.category_id.id, g.code or '', g.id)):
+                duration = gamme.duration or 0.25
+                if elapsed and elapsed + duration > max(share, duration):
+                    elapsed = 0.0
+                offsets[gamme.id, day] = min(elapsed, 14)
+                elapsed += duration
+        return offsets
+
+    def _schedule(self, gamme, day, offset=0):
         tz = pytz.timezone(self.env.user.tz or 'Africa/Casablanca')
         begin = tz.localize(datetime.combine(day, time(8))).astimezone(pytz.utc).replace(tzinfo=None)
+        begin += timedelta(minutes=round(offset * 60))
         return {
             'schedule_date': begin,
             'schedule_end': begin + relativedelta(seconds=round((gamme.duration or 1) * 3600)),
@@ -103,8 +155,11 @@ class OfasProgram(models.TransientModel):
             tracking_disable=True, mail_create_nolog=True, mail_create_nosubscribe=True)
         gammes = self.env['ofas.gamme'].search([
             ('state', '=', 'validated'), ('equipment_id.active', '=', True)])
-        done = {gamme.id for [gamme] in Request._read_group(
-            [('ofas_program_year', '=', self.year)], ['ofas_gamme_id'])}
+        # en replanification, seules les gammes dont un OT est déjà commencé sont laissées en place
+        kept = [('ofas_program_year', '=', self.year)]
+        if self.replan:
+            kept += ['|', ('state', '!=', 'normal'), ('ofas_operation_ids.result', '!=', False)]
+        done = {gamme.id for [gamme] in Request._read_group(kept, ['ofas_gamme_id'])}
         daily = gammes.filtered(lambda g: g.unit == 'day' and g.interval == 1)
         month_days = []
         if self.daily_month and not self.include_daily:
@@ -112,32 +167,35 @@ class OfasProgram(models.TransientModel):
             month_days = [first + timedelta(days=i) for i in range((first + relativedelta(months=1) - first).days)]
             # une gamme quotidienne déjà programmée sur ce mois n'est pas reprise
             done_month = {gamme.id for [gamme] in Request._read_group(
-                [('ofas_gamme_id', 'in', daily.ids), ('ofas_program_year', '=', self.year),
-                 ('ofas_due_date', '>=', month_days[0]), ('ofas_due_date', '<=', month_days[-1])],
+                kept + [('ofas_gamme_id', 'in', daily.ids),
+                        ('ofas_due_date', '>=', month_days[0]), ('ofas_due_date', '<=', month_days[-1])],
                 ['ofas_gamme_id'])}
             daily = daily.filtered(lambda g: g.id not in done_month)
         others = gammes.filtered(lambda g: not (g.unit == 'day' and g.interval == 1) and g.id not in done)
         if self.include_daily:
             others |= daily.filtered(lambda g: g.id not in done)
-        plan, load = self._level(others)
+        load = defaultdict(float)
         if month_days:
-            plan.update({gamme.id: month_days for gamme in daily})
             for gamme in daily:
                 for day in month_days:
                     load[gamme.team_id.id, day] += (gamme.duration or 0.25) * (gamme.workers or 1)
+        plan, load = self._level(others, load)
+        if month_days:
+            plan.update({gamme.id: month_days for gamme in daily})
         gammes = others | (daily if month_days else daily.browse())
 
         # les OT déjà ouverts et non commencés sont replacés dans le programme, pas doublés
         existing = defaultdict(list)
         for request in Request.search([
                 ('ofas_gamme_id', 'in', gammes.ids), ('state', '=', 'normal'),
-                ('ofas_program_year', '=', False),
+                ('ofas_program_year', 'in', [False, self.year] if self.replan else [False]),
                 ('ofas_due_date', '>=', start), ('ofas_due_date', '<=', end),
         ], order='ofas_due_date, id'):
             if not request.ofas_operation_ids.filtered('result'):
                 existing[request.ofas_gamme_id.id].append(request)
 
-        values, created, moved = [], 0, 0
+        offsets = self._timetable(gammes, plan)
+        values, created, moved, surplus = [], 0, 0, Request.browse()
         for gamme in gammes:
             days = plan[gamme.id]
             if not days:
@@ -146,10 +204,14 @@ class OfasProgram(models.TransientModel):
             resume = gamme.next_date or end + timedelta(days=1)
             gamme.next_date = days[0]
             template = gamme._prepare_request_values()
+            current = existing[gamme.id]
+            if month_days and gamme in daily:
+                current = [r for r in current if month_days[0] <= r.ofas_due_date <= month_days[-1]]
+            surplus += Request.concat(*[r for r in current[len(days):] if r.ofas_program_year == self.year])
             for index, day in enumerate(days):
-                schedule = self._schedule(gamme, day)
-                if index < len(existing[gamme.id]):
-                    existing[gamme.id][index].write(
+                schedule = self._schedule(gamme, day, offsets.get((gamme.id, day), 0))
+                if index < len(current):
+                    current[index].write(
                         {**schedule, 'ofas_due_date': day, 'ofas_program_year': self.year})
                     moved += 1
                     continue
@@ -159,6 +221,7 @@ class OfasProgram(models.TransientModel):
                     values = []
             gamme.next_date = resume
         created += len(Request.create(values))
+        surplus.unlink()
         gammes._skip_programmed()
 
         weeks = defaultdict(float)

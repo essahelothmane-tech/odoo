@@ -38,6 +38,12 @@ Il faut un Odoo **20** auto-hébergé ou Odoo.sh (Odoo Online n'accepte pas de m
 - L'échéance suivante est calculée sur le calendrier, pas sur la date de clôture.
 - La clôture d'un OT correctif exige le champ « Travaux réalisés ».
 
+## Capacité
+
+Sur chaque équipe (Maintenance > Configuration > Équipes), l'effectif disponible et la durée
+du poste donnent le taux de charge affiché dans la Planification. Le programme annuel s'en
+sert aussi pour enchaîner les heures de début au fil de la journée.
+
 ## Programme annuel
 
 Maintenance > Configuration > Programme annuel crée tous les OT préventifs d'une année à venir, en lissant la
