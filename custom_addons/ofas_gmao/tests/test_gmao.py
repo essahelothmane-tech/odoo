@@ -214,6 +214,69 @@ class TestOfasGmao(TransactionCase):
         self.assertEqual(data['capacity'][0]['available'], 8)
         self.assertEqual(data['capacity'][0]['days'][6], {'hours': 2, 'rate': 25})
 
+    def _user(self, login, group):
+        return self.env['res.users'].create(
+            {'name': login, 'login': login, 'group_ids': [fields.Command.set([self.env.ref(group).id])]})
+
+    def test_workflow_statuses_roles_and_required_data(self):
+        requester = self._user('demandeur', 'base.group_user')
+        technician = self._user('technicien', 'ofas_gmao.group_technician')
+        planner = self._user('planificateur', 'ofas_gmao.group_planner')
+        self.team.member_ids = technician
+        request = self.env['maintenance.request'].with_user(requester).create({
+            'name': 'Fuite exemple', 'equipment_id': self.equipment.id, 'maintenance_team_id': self.team.id})
+        self.assertEqual(request.ofas_status, 'di_new')
+
+        def move(user, status, **values):
+            request.with_user(user).write({'ofas_status': status, **values})
+
+        with self.assertRaises(UserError):
+            move(requester, 'cree')
+        with self.assertRaises(UserError):
+            request.with_user(requester).write({'state': 'done'})
+        with self.assertRaises(UserError):
+            move(planner, 'planned')
+        move(planner, 'cree')
+        move(planner, 'crpr', ofas_wait='atpd')
+        with self.assertRaises(ValidationError), self.env.cr.savepoint():
+            move(planner, 'sopl')
+        move(planner, 'sopl', ofas_operation_ids=[fields.Command.create({'name': 'Remplacer le joint'})],
+             ofas_resource_ids=[fields.Command.create({'name': 'Joint', 'category': 'parts'})])
+        move(planner, 'planned', schedule_date=fields.Datetime.now(),
+             schedule_end=fields.Datetime.now() + relativedelta(hours=2))
+        with self.assertRaises(UserError):
+            move(requester, 'running')
+        move(technician, 'running')
+        self.assertFalse(request.ofas_wait)
+        move(technician, 'done_exec', ofas_work_done='Joint remplacé', ofas_hours=1)
+        with self.assertRaises(UserError):
+            move(technician, 'closed', ofas_closure_notes='Vu')
+        move(planner, 'closed', ofas_closure_notes='Essai sans fuite')
+        self.assertEqual(request.state, 'done')
+
+    def test_parts_issued_from_stock(self):
+        technician = self._user('technicien2', 'ofas_gmao.group_technician')
+        self.team.member_ids = technician
+        product = self.env['product.product'].create({'name': 'Roulement exemple', 'is_storable': True})
+        stock = self.env.ref('stock.warehouse0').lot_stock_id
+        self.env['stock.quant']._update_available_quantity(product, stock, 5)
+        gamme = self._gamme()
+        gamme.action_validate()
+        request = gamme._generate_request()
+        request.ofas_resource_ids = [fields.Command.create({'product_id': product.id, 'quantity': 8})]
+        line = request.ofas_resource_ids
+        self.assertEqual((line.location_id, line.qty_available, line.availability), (stock, 5, 'order'))
+        with self.assertRaises(UserError):
+            request.with_user(technician).action_ofas_issue_parts()
+        line.quantity = 2
+        request.with_user(technician).action_ofas_issue_parts()
+        self.assertEqual((line.move_id.state, line.move_id.origin, line.qty_available),
+                         ('done', request.ofas_ref, 3))
+        with self.assertRaises(UserError):
+            line.with_user(technician).unlink()
+        with self.assertRaises(UserError):
+            request.write({'ofas_status': 'cancelled'})
+
     def test_import(self):
         book = openpyxl.Workbook()
         sheet = book.active

@@ -1,7 +1,9 @@
 from odoo import api, fields, models
-from odoo.exceptions import ValidationError
+from odoo.exceptions import UserError, ValidationError
 
 from .gamme import DISCIPLINES
+from .resource import ISSUE_STATUSES
+from .workflow import NATIVE_STATE, STATUSES, TRANSITIONS, WAITING_STATUSES, WAITS
 
 CLOSED = ('done', 'cancelled')
 
@@ -16,14 +18,17 @@ class MaintenanceRequest(models.Model):
     ofas_program_year = fields.Integer('Programme annuel', readonly=True, copy=False, index=True)
     ofas_location_id = fields.Many2one(related='equipment_id.ofas_location_id', store=True)
     ofas_criticality = fields.Selection(related='equipment_id.ofas_criticality', store=True)
-    ofas_backlog_state = fields.Selection([
-        ('analyse', 'À analyser'),
-        ('parts', 'Attente pièces'),
-        ('shutdown', "Attente arrêt"),
-        ('resources', 'Attente ressources'),
-        ('ready', 'Prêt à planifier'),
-        ('planned', 'Planifié'),
-    ], 'Situation backlog', default='analyse', tracking=True, copy=False)
+    ofas_status = fields.Selection(
+        STATUSES, 'Statut', default='di_new', required=True, index=True, tracking=True, copy=False)
+    ofas_wait = fields.Selection(WAITS, 'En attente de', tracking=True, copy=False)
+    # préparation
+    ofas_technical_description = fields.Text('Description technique')
+    ofas_method = fields.Text('Mode opératoire')
+    ofas_skills = fields.Char('Compétences requises')
+    ofas_safety = fields.Text('Consignation / sécurité / HSE')
+    ofas_constraints = fields.Text("Contraintes d'exploitation")
+    ofas_resource_ids = fields.One2many('ofas.request.resource', 'request_id', 'Ressources', copy=True)
+    ofas_closure_notes = fields.Text('Notes de clôture', copy=False)
     ofas_age_days = fields.Integer('Ancienneté (jours)', compute='_compute_ofas_age_days')
     ofas_symptom = fields.Text('Symptôme constaté')
     ofas_cause = fields.Text('Cause', copy=False)
@@ -60,8 +65,33 @@ class MaintenanceRequest(models.Model):
             start = request.create_date.date() if request.create_date else today
             request.ofas_age_days = max((end - start).days, 0)
 
+    def _ofas_has_role(self, role):
+        self.ensure_one()
+        user = self.env.user
+        if user.has_group('ofas_gmao.group_planner'):
+            return True
+        if role == 'technician':
+            return user.has_group('ofas_gmao.group_technician')
+        return role == 'requester' and self.owner_user_id == user
+
+    def _ofas_initial_status(self, vals):
+        if vals.get('state') in ('done', 'cancelled'):
+            return 'closed' if vals['state'] == 'done' else 'cancelled'
+        if vals.get('ofas_gamme_id'):
+            return 'planned'
+        kind = vals.get('maintenance_type') or self.env.context.get('default_maintenance_type')
+        return 'cree' if kind == 'preventive' else 'di_new'
+
     @api.model_create_multi
     def create(self, vals_list):
+        planner = self.env.su or self.env.user.has_group('ofas_gmao.group_planner')
+        for vals in vals_list:
+            if not planner:
+                # un demandeur ou un technicien n'ouvre qu'une demande d'intervention
+                if vals.get('ofas_status', 'di_new') != 'di_new' or vals.get('state', 'normal') != 'normal':
+                    raise UserError("Vous pouvez seulement créer une demande d'intervention.")
+                vals['ofas_status'] = 'di_new'
+            vals.setdefault('ofas_status', self._ofas_initial_status(vals))
         requests = super().create(vals_list)
         for request in requests.filtered(lambda r: not r.ofas_ref):
             code = 'ofas.ot.preventive' if request.maintenance_type == 'preventive' else 'ofas.ot.corrective'
@@ -70,10 +100,67 @@ class MaintenanceRequest(models.Model):
         return requests
 
     def write(self, vals):
+        status = vals.get('ofas_status')
+        if status in ('cancelled', 'di_refused') and self.sudo().ofas_resource_ids.move_id:
+            raise UserError("Des pièces sont sorties pour cet OT : retournez-les avant de l'annuler.")
+        if status:
+            for request in self.filtered(lambda r: r.ofas_status != status):
+                allowed = TRANSITIONS.get(request.ofas_status, {})
+                if not self.env.su:
+                    if status not in allowed:
+                        labels = dict(STATUSES)
+                        raise UserError(
+                            f"{request.ofas_ref} : passage de « {labels[request.ofas_status]} » "
+                            f"à « {labels[status]} » impossible, aucune étape ne se saute.")
+                    if not request._ofas_has_role(allowed[status]):
+                        raise UserError("Votre rôle ne permet pas ce changement de statut.")
+            vals = {**vals, 'state': NATIVE_STATE.get(status, 'normal')}
+            if status not in WAITING_STATUSES:
+                vals['ofas_wait'] = False
+        elif 'state' in vals:
+            if not self.env.su and any(r.state != vals['state'] for r in self):
+                raise UserError("Utilisez les boutons du circuit pour changer le statut.")
+            if vals['state'] in ('done', 'cancelled'):
+                vals = {**vals, 'ofas_status': 'closed' if vals['state'] == 'done' else 'cancelled'}
         result = super().write(vals)
+        if status:
+            self._check_ofas_step(status)
         if vals.get('state') == 'done':
             self._check_ofas_report()
         return result
+
+    def _check_ofas_step(self, status):
+        """Données exigées pour entrer dans un statut."""
+        for request in self:
+            missing = {
+                'sopl': not request.ofas_operation_ids and "les opérations à réaliser (check-list)",
+                'planned': not (request.schedule_date and request.schedule_end) and "les dates planifiées",
+                'running': not (request.maintenance_team_id or request.user_ids) and "l'équipe ou le responsable",
+                'done_exec': not (request.ofas_hours or (request.ofas_work_done or '').strip())
+                             and "le temps passé ou les travaux réalisés",
+                'closed': not (request.ofas_closure_notes or '').strip() and "les notes de clôture",
+            }.get(status)
+            if missing:
+                raise ValidationError(f"{request.ofas_ref} : renseignez {missing}.")
+
+    def action_ofas_issue_parts(self):
+        """Sort du stock les pièces de l'OT qui ne le sont pas encore."""
+        for request in self:
+            if request.ofas_status not in ISSUE_STATUSES:
+                raise UserError("Les pièces sortent du stock pour un OT planifié, en cours ou terminé.")
+            if not request._ofas_has_role('technician'):
+                raise UserError("Votre rôle ne permet pas de sortir des pièces.")
+            request.check_access('write')
+            lines = request.ofas_resource_ids.filtered(
+                lambda line: line.product_id.is_storable and not line.move_id)
+            if not lines:
+                raise UserError("Aucune pièce gérée en stock à sortir.")
+            lines._issue()
+        return True
+
+    def action_ofas_move(self):
+        self.write({'ofas_status': self.env.context['ofas_to']})
+        return True
 
     def _check_ofas_report(self):
         for request in self:

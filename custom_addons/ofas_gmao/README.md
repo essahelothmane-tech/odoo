@@ -38,6 +38,20 @@ Il faut un Odoo **20** auto-hébergé ou Odoo.sh (Odoo Online n'accepte pas de m
 - L'échéance suivante est calculée sur le calendrier, pas sur la date de clôture.
 - La clôture d'un OT correctif exige le champ « Travaux réalisés ».
 
+## Rôles et circuit
+
+Rôles (fiche utilisateur, ligne « Maintenance ») : demandeur (aucun rôle), Technicien (OT de ses
+équipes), Chef d'équipe / Planificateur, et Gestionnaire d'équipements (responsable fiabilité).
+
+Circuit : DI nouvelle → Créé → En cours de préparation → Sous-planification → Planifié → En cours →
+Terminé → Clôturé. Aucune étape ne se saute. Les OT issus d'une gamme naissent « Planifié ».
+
+## Pièces
+
+Chaque OT porte ses pièces et ressources. Pour un article géré en stock, l'OT montre la quantité
+disponible et « Sortir les pièces du stock » crée le mouvement dans l'Inventaire, référencé par le
+numéro d'OT. Une sortie impossible faute de stock est refusée ; un retour se fait dans l'Inventaire.
+
 ## Capacité
 
 Sur chaque équipe (Maintenance > Configuration > Équipes), l'effectif disponible et la durée

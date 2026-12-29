@@ -158,7 +158,7 @@ class OfasProgram(models.TransientModel):
         # en replanification, seules les gammes dont un OT est déjà commencé sont laissées en place
         kept = [('ofas_program_year', '=', self.year)]
         if self.replan:
-            kept += ['|', ('state', '!=', 'normal'), ('ofas_operation_ids.result', '!=', False)]
+            kept += ['|', ('ofas_status', '!=', 'planned'), ('ofas_operation_ids.result', '!=', False)]
         done = {gamme.id for [gamme] in Request._read_group(kept, ['ofas_gamme_id'])}
         daily = gammes.filtered(lambda g: g.unit == 'day' and g.interval == 1)
         month_days = []
@@ -187,7 +187,7 @@ class OfasProgram(models.TransientModel):
         # les OT déjà ouverts et non commencés sont replacés dans le programme, pas doublés
         existing = defaultdict(list)
         for request in Request.search([
-                ('ofas_gamme_id', 'in', gammes.ids), ('state', '=', 'normal'),
+                ('ofas_gamme_id', 'in', gammes.ids), ('ofas_status', '=', 'planned'),
                 ('ofas_program_year', 'in', [False, self.year] if self.replan else [False]),
                 ('ofas_due_date', '>=', start), ('ofas_due_date', '<=', end),
         ], order='ofas_due_date, id'):

@@ -5,6 +5,34 @@
         <field name="model">maintenance.request</field>
         <field name="inherit_id" ref="maintenance.hr_equipment_request_view_form"/>
         <field name="arch" type="xml">
+            <!-- le circuit OFAS remplace les étapes et l'état natifs -->
+            <xpath expr="//header/button[@name='cancel_equipment_request']" position="replace"/>
+            <xpath expr="//header/button[@name='reset_equipment_request']" position="replace"/>
+            <xpath expr="//header/field[@name='stage_id']" position="replace">
+                <button name="action_ofas_move" type="object" string="Valider la demande" class="btn-primary"
+                        context="{'ofas_to': 'cree'}" invisible="ofas_status != 'di_new'" groups="ofas_gmao.group_planner"/>
+                <button name="action_ofas_move" type="object" string="Refuser" class="btn-secondary"
+                        context="{'ofas_to': 'di_refused'}" invisible="ofas_status != 'di_new'" groups="ofas_gmao.group_planner"/>
+                <button name="action_ofas_move" type="object" string="Préparer" class="btn-primary"
+                        context="{'ofas_to': 'crpr'}" invisible="ofas_status != 'cree'" groups="ofas_gmao.group_planner"/>
+                <button name="action_ofas_move" type="object" string="Préparation terminée" class="btn-primary"
+                        context="{'ofas_to': 'sopl'}" invisible="ofas_status != 'crpr'" groups="ofas_gmao.group_planner"/>
+                <button name="action_ofas_move" type="object" string="Planifier" class="btn-primary"
+                        context="{'ofas_to': 'planned'}" invisible="ofas_status != 'sopl'" groups="ofas_gmao.group_planner"/>
+                <button name="action_ofas_move" type="object" string="Démarrer" class="btn-primary"
+                        context="{'ofas_to': 'running'}" invisible="ofas_status != 'planned'" groups="ofas_gmao.group_technician"/>
+                <button name="action_ofas_move" type="object" string="Terminer" class="btn-primary"
+                        context="{'ofas_to': 'done_exec'}" invisible="ofas_status != 'running'" groups="ofas_gmao.group_technician"/>
+                <button name="action_ofas_move" type="object" string="Clôturer" class="btn-primary"
+                        context="{'ofas_to': 'closed'}" invisible="ofas_status != 'done_exec'" groups="ofas_gmao.group_planner"/>
+                <button name="action_ofas_move" type="object" string="Annuler" class="btn-secondary"
+                        context="{'ofas_to': 'cancelled'}" invisible="ofas_status not in ('di_new', 'cree', 'crpr', 'sopl', 'planned')"/>
+                <field name="ofas_status" widget="statusbar"
+                       statusbar_visible="di_new,cree,crpr,sopl,planned,running,done_exec,closed"/>
+            </xpath>
+            <xpath expr="//sheet//field[@name='state']" position="attributes">
+                <attribute name="invisible">1</attribute>
+            </xpath>
             <xpath expr="//sheet" position="inside">
                 <div class="oe_button_box" name="button_box">
                     <button name="action_view_ofas_anomalies" type="object" class="oe_stat_button"
@@ -26,17 +54,50 @@
             <field name="maintenance_type" position="after">
                 <field name="ofas_discipline"/>
                 <field name="ofas_source_request_id" invisible="not ofas_source_request_id"/>
-                <field name="ofas_backlog_state" invisible="state in ('done', 'cancelled')"/>
+                <field name="ofas_wait" invisible="ofas_status not in ('crpr', 'sopl', 'planned')"/>
                 <field name="ofas_gamme_id" invisible="not ofas_gamme_id"/>
                 <field name="ofas_due_date" invisible="not ofas_due_date"/>
             </field>
             <xpath expr="//page[@name='notes']" position="before">
+                <page string="Préparation" name="ofas_preparation" invisible="ofas_status in ('di_new', 'di_refused')">
+                    <group>
+                        <group>
+                            <field name="ofas_technical_description"/>
+                            <field name="ofas_method"/>
+                            <field name="ofas_skills"/>
+                        </group>
+                        <group>
+                            <field name="duration" widget="float_time"/>
+                            <field name="ofas_safety"/>
+                            <field name="ofas_constraints"/>
+                        </group>
+                    </group>
+                </page>
+                <page string="Pièces et ressources" name="ofas_parts" invisible="ofas_status in ('di_new', 'di_refused')">
+                    <button name="action_ofas_issue_parts" type="object" string="Sortir les pièces du stock"
+                            class="btn-secondary mb-2" groups="ofas_gmao.group_technician"
+                            confirm="Sortir du stock les pièces non encore sorties ?"
+                            invisible="ofas_status not in ('planned', 'running', 'done_exec')"/>
+                    <field name="ofas_resource_ids">
+                        <list editable="bottom">
+                            <field name="category"/>
+                            <field name="product_id" readonly="issued"/>
+                            <field name="name"/>
+                            <field name="quantity" readonly="issued"/>
+                            <field name="location_id" readonly="issued" options="{'no_create': True}"/>
+                            <field name="qty_available"/>
+                            <field name="availability"/>
+                            <field name="issued"/>
+                        </list>
+                    </field>
+                </page>
                 <page string="Compte rendu" name="ofas_report">
                     <group>
                         <group>
                             <field name="ofas_symptom"/>
                             <field name="ofas_cause"/>
                             <field name="ofas_work_done"/>
+                            <field name="ofas_closure_notes"/>
                         </group>
                         <group>
                             <field name="ofas_hours" widget="float_time"/>
@@ -45,7 +106,7 @@
                         </group>
                     </group>
                 </page>
-                <page string="Check-list" name="ofas_operations" invisible="not ofas_operation_ids">
+                <page string="Check-list" name="ofas_operations" invisible="ofas_status in ('di_new', 'di_refused')">
                     <field name="ofas_operation_ids" mode="list,kanban">
                         <!-- sur téléphone : une carte par contrôle, à toucher pour saisir -->
                         <kanban>
@@ -101,9 +162,14 @@
                 <filter string="Correctif" name="ofas_corrective" domain="[('maintenance_type', '=', 'corrective')]"/>
                 <filter string="Préventif" name="ofas_preventive" domain="[('maintenance_type', '=', 'preventive')]"/>
                 <separator/>
+                <filter string="DI à valider" name="ofas_di" domain="[('ofas_status', '=', 'di_new')]"/>
+                <filter string="En préparation" name="ofas_prep" domain="[('ofas_status', 'in', ['cree', 'crpr'])]"/>
+                <filter string="En attente" name="ofas_waiting" domain="[('ofas_wait', '!=', False)]"/>
+                <separator/>
                 <filter string="En retard" name="ofas_late" domain="[('state', 'not in', ['done', 'cancelled']), ('schedule_date', '&lt;', 'today')]"/>
                 <group>
-                    <filter string="Situation backlog" name="ofas_by_backlog" context="{'group_by': 'ofas_backlog_state'}"/>
+                    <filter string="Statut" name="ofas_by_status" context="{'group_by': 'ofas_status'}"/>
+                    <filter string="Attente" name="ofas_by_wait" context="{'group_by': 'ofas_wait'}"/>
                     <filter string="Équipement" name="ofas_by_equipment" context="{'group_by': 'equipment_id'}"/>
                     <filter string="Localisation" name="ofas_by_location" context="{'group_by': 'ofas_location_id'}"/>
                     <filter string="Criticité" name="ofas_by_criticality" context="{'group_by': 'ofas_criticality'}"/>
@@ -126,7 +192,8 @@
                 <field name="maintenance_type"/>
                 <field name="ofas_discipline"/>
                 <field name="priority" widget="priority"/>
-                <field name="ofas_backlog_state"/>
+                <field name="ofas_status"/>
+                <field name="ofas_wait"/>
                 <field name="schedule_date"/>
                 <field name="ofas_age_days"/>
             </list>
@@ -158,7 +225,7 @@
         <field name="view_mode">list,form,pivot</field>
         <!-- les OT d'un programme annuel n'entrent dans le backlog que deux semaines avant leur date -->
         <field name="domain">[('state', 'not in', ['done', 'cancelled']), '|', ('ofas_program_year', '=', False), ('schedule_date', '&lt;', 'today +14d')]</field>
-        <field name="context">{'search_default_ofas_by_backlog': 1}</field>
+        <field name="context">{'search_default_ofas_by_status': 1}</field>
     </record>
     <record id="backlog_action_list" model="ir.actions.act_window.view">
         <field name="act_window_id" ref="backlog_action"/>
