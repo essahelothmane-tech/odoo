@@ -41,7 +41,7 @@ Il faut un Odoo **20** auto-hébergé ou Odoo.sh (Odoo Online n'accepte pas de m
 ## Programme annuel
 
 Maintenance > Configuration > Programme annuel crée tous les OT préventifs d'une année à venir, en lissant la
-charge par équipe (lundi à vendredi, samedi en option ; les gammes quotidiennes tous les jours, en option).
+charge par équipe (lundi à vendredi, samedi en option ; les gammes quotidiennes tous les jours, sur un mois choisi ou toute l'année, en option).
 Il recalcule les échéances des gammes ; les OT ouverts non commencés sont replacés, pas doublés.
 
 ## Pas encore inclus

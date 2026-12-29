@@ -152,7 +152,10 @@ class TestOfasGmao(TransactionCase):
         daily = self._gamme(unit='day')
         monthly = self._gamme(unit='month', next_date=self.today)
         (gammes | daily | monthly).action_validate()
-        early = monthly._generate_request()
+        this_year = monthly._generate_request()
+        january = self._gamme(unit='month', next_date=fields.Date.to_date(f'{year}-01-05'))
+        january.action_validate()
+        early = january._generate_request()
         wizard = self.env['ofas.program'].create({'year': year})
         wizard.action_generate()
         first, second = gammes
@@ -161,15 +164,36 @@ class TestOfasGmao(TransactionCase):
         self.assertFalse(dates[0] & dates[1], 'les deux gammes hebdomadaires doivent tomber des jours différents')
         self.assertTrue(all(day.weekday() < 5 for day in dates[0] | dates[1]))
         self.assertFalse(daily.request_ids)
-        self.assertEqual(len(monthly.request_ids), 12)
+        # l'OT en cours de cette année reste à sa date ; celui de janvier est replacé
+        self.assertFalse(this_year.ofas_program_year)
+        self.assertEqual(this_year.ofas_due_date, self.today)
+        self.assertEqual(len(monthly.request_ids), 13)
         self.assertEqual(early.ofas_program_year, year)
+        self.assertEqual(len(january.request_ids), 12)
         domain = self.env.ref('ofas_gmao.backlog_action').domain
         backlog = self.env['maintenance.request'].search(Domain(ast.literal_eval(domain)))
         self.assertFalse(backlog & gammes.request_ids.filtered(lambda r: r.ofas_due_date.month == 12))
+        # l'échéance de cette année reste à générer, celles de l'année programmée sont sautées
+        self.assertEqual(first.next_date, self.today)
+        first._generate_request()
         self.assertGreater(first.next_date.year, year)
         count = len((gammes | monthly).request_ids)
         self.env['ofas.program'].create({'year': year}).action_generate()
         self.assertEqual(len((gammes | monthly).request_ids), count)
+
+    def test_annual_program_daily_on_one_month(self):
+        year = self.today.year + 1
+        daily = self._gamme(unit='day', next_date=self.today)
+        daily.action_validate()
+        for _run in range(2):
+            self.env['ofas.program'].create({'year': year, 'daily_month': '1'}).action_generate()
+        dates = daily.request_ids.mapped('ofas_due_date')
+        self.assertEqual((len(dates), len(set(dates))), (31, 31))
+        # les jours qui précèdent le mois programmé restent à générer
+        self.assertEqual(daily.next_date, self.today)
+        daily.next_date = fields.Date.to_date(f'{year}-01-01')
+        daily._skip_programmed()
+        self.assertEqual(daily.next_date, fields.Date.to_date(f'{year}-02-01'))
 
     def test_import(self):
         book = openpyxl.Workbook()

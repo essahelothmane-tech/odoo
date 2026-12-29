@@ -18,7 +18,12 @@ class OfasProgram(models.TransientModel):
     _description = 'Programme préventif annuel'
 
     year = fields.Integer('Année', required=True, default=lambda self: fields.Date.context_today(self).year + 1)
-    include_daily = fields.Boolean('Inclure les gammes quotidiennes')
+    include_daily = fields.Boolean("Quotidiennes sur toute l'année")
+    daily_month = fields.Selection(
+        [(str(number), label) for number, label in enumerate((
+            'Janvier', 'Février', 'Mars', 'Avril', 'Mai', 'Juin', 'Juillet', 'Août',
+            'Septembre', 'Octobre', 'Novembre', 'Décembre'), start=1)],
+        'Quotidiennes sur un mois')
     work_saturday = fields.Boolean('Planifier aussi le samedi')
     report = fields.Text('Compte rendu', readonly=True)
 
@@ -100,15 +105,34 @@ class OfasProgram(models.TransientModel):
             ('state', '=', 'validated'), ('equipment_id.active', '=', True)])
         done = {gamme.id for [gamme] in Request._read_group(
             [('ofas_program_year', '=', self.year)], ['ofas_gamme_id'])}
-        gammes = gammes.filtered(lambda g: g.id not in done and (
-            self.include_daily or not (g.unit == 'day' and g.interval == 1)))
-        plan, load = self._level(gammes)
+        daily = gammes.filtered(lambda g: g.unit == 'day' and g.interval == 1)
+        month_days = []
+        if self.daily_month and not self.include_daily:
+            first = date(self.year, int(self.daily_month), 1)
+            month_days = [first + timedelta(days=i) for i in range((first + relativedelta(months=1) - first).days)]
+            # une gamme quotidienne déjà programmée sur ce mois n'est pas reprise
+            done_month = {gamme.id for [gamme] in Request._read_group(
+                [('ofas_gamme_id', 'in', daily.ids), ('ofas_program_year', '=', self.year),
+                 ('ofas_due_date', '>=', month_days[0]), ('ofas_due_date', '<=', month_days[-1])],
+                ['ofas_gamme_id'])}
+            daily = daily.filtered(lambda g: g.id not in done_month)
+        others = gammes.filtered(lambda g: not (g.unit == 'day' and g.interval == 1) and g.id not in done)
+        if self.include_daily:
+            others |= daily.filtered(lambda g: g.id not in done)
+        plan, load = self._level(others)
+        if month_days:
+            plan.update({gamme.id: month_days for gamme in daily})
+            for gamme in daily:
+                for day in month_days:
+                    load[gamme.team_id.id, day] += (gamme.duration or 0.25) * (gamme.workers or 1)
+        gammes = others | (daily if month_days else daily.browse())
 
         # les OT déjà ouverts et non commencés sont replacés dans le programme, pas doublés
         existing = defaultdict(list)
         for request in Request.search([
                 ('ofas_gamme_id', 'in', gammes.ids), ('state', '=', 'normal'),
-                ('ofas_due_date', '>=', start - timedelta(days=31)), ('ofas_due_date', '<=', end),
+                ('ofas_program_year', '=', False),
+                ('ofas_due_date', '>=', start), ('ofas_due_date', '<=', end),
         ], order='ofas_due_date, id'):
             if not request.ofas_operation_ids.filtered('result'):
                 existing[request.ofas_gamme_id.id].append(request)
@@ -118,6 +142,8 @@ class OfasProgram(models.TransientModel):
             days = plan[gamme.id]
             if not days:
                 continue
+            # les échéances antérieures au programme restent à générer au jour le jour
+            resume = gamme.next_date or end + timedelta(days=1)
             gamme.next_date = days[0]
             template = gamme._prepare_request_values()
             for index, day in enumerate(days):
@@ -131,19 +157,18 @@ class OfasProgram(models.TransientModel):
                 if len(values) >= BATCH:
                     created += len(Request.create(values))
                     values = []
-            # la tâche quotidienne reprendra après la fin du programme
-            step = relativedelta(**{f'{gamme.unit}s': gamme.interval})
-            following = days[-1] + step
-            gamme.next_date = following if following > end else end + timedelta(days=1)
+            gamme.next_date = resume
         created += len(Request.create(values))
+        gammes._skip_programmed()
 
         weeks = defaultdict(float)
         for (team, day), hours in load.items():
             weeks[day.isocalendar()[:2]] += hours
         full = [hours for (year, week), hours in weeks.items() if year == self.year and 1 < week < 52]
         lines = [f"{created} OT créés et {moved} OT existants replacés pour {len(gammes)} gamme(s)."]
-        if done:
-            lines.append(f"{len(done)} gamme(s) déjà programmée(s) pour {self.year}, non modifiée(s).")
+        skipped = len(done - set(gammes.ids))
+        if skipped:
+            lines.append(f"{skipped} gamme(s) déjà programmée(s) pour {self.year}, non modifiée(s).")
         if full:
             lines.append(
                 f"Charge hebdomadaire (heures-homme) : moyenne {sum(full) / len(full):.0f}, "

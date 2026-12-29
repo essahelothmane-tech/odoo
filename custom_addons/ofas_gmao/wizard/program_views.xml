@@ -12,6 +12,7 @@
                 <group invisible="report">
                     <field name="year" options="{'useGrouping': false}"/>
                     <field name="include_daily"/>
+                    <field name="daily_month" invisible="include_daily"/>
                     <field name="work_saturday"/>
                 </group>
                 <field name="report" invisible="not report" nolabel="1"/>

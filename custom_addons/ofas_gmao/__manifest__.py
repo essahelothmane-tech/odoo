@@ -1,6 +1,6 @@
 {
     'name': 'GMAO OFAS',
-    'version': '20.0.1.3.0',
+    'version': '20.0.1.4.0',
     'category': 'Supply Chain/Maintenance',
     'summary': 'Arborescence technique, gammes préventives, backlog et historique',
     'description': "Arborescence technique, gammes préventives, backlog et historique des interventions.",

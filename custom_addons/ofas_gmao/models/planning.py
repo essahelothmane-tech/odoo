@@ -150,8 +150,9 @@ class OfasPlanning(models.AbstractModel):
         for gamme in self.env['ofas.gamme'].search(domain):
             step = relativedelta(**{f'{gamme.unit}s': gamme.interval})
             count, due = 0, gamme.next_date
+            covered = gamme._programmed()
             while due <= days[-1]:
-                if due >= days[0]:
+                if due >= days[0] and not covered(due):
                     row = self._row(
                         rows, ('gamme', gamme.id), gamme.equipment_id, days,
                         ref=gamme.code or '',

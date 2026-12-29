@@ -71,6 +71,37 @@ class OfasGamme(models.Model):
             ('ofas_program_year', '=', False),
         ], limit=1))
 
+    def _programmed(self):
+        """Indique si une échéance est déjà couverte par un programme annuel.
+
+        Une gamme quotidienne peut n'être programmée que sur un mois : seuls ces jours
+        sont couverts. Les autres gammes sont programmées pour l'année entière.
+        """
+        self.ensure_one()
+        groups = self.env['maintenance.request']._read_group(
+            [('ofas_gamme_id', '=', self.id), ('ofas_program_year', '!=', False)],
+            ['ofas_program_year', 'ofas_due_date:day'])
+        if self.unit == 'day' and self.interval == 1:
+            dates = {due for _year, due in groups}
+            return lambda day: day in dates
+        years = {year for year, _due in groups}
+        return lambda day: day.year in years
+
+    def _skip_programmed(self):
+        """Avance la prochaine échéance au-delà de ce que le programme annuel couvre."""
+        for gamme in self:
+            base = gamme.next_date
+            if not base:
+                continue
+            covered = gamme._programmed()
+            step = relativedelta(**{f'{gamme.unit}s': gamme.interval})
+            day, count = base, 0
+            while covered(day):
+                count += 1
+                day = base + step * count
+            if count:
+                gamme.next_date = day
+
     def _prepare_request_values(self):
         self.ensure_one()
         # 08:00 heure locale de l'usine, stockée en UTC
@@ -105,6 +136,7 @@ class OfasGamme(models.Model):
         requests = self.env['maintenance.request']
         today = fields.Date.context_today(self)
         for gamme in self:
+            gamme._skip_programmed()
             if not gamme.next_date or not gamme.equipment_id.active or gamme._has_open_request():
                 continue
             requests |= requests.create(gamme._prepare_request_values())
@@ -114,6 +146,7 @@ class OfasGamme(models.Model):
             while (following := gamme.next_date + step * count) <= today:
                 count += 1
             gamme.next_date = following
+            gamme._skip_programmed()
         return requests
 
     def action_generate_request(self):
@@ -133,7 +166,9 @@ class OfasGamme(models.Model):
     @api.model
     def _cron_generate_requests(self):
         today = fields.Date.context_today(self)
-        due = self.search([('state', '=', 'validated'), ('next_date', '!=', False)]).filtered(
+        gammes = self.search([('state', '=', 'validated'), ('next_date', '!=', False)])
+        gammes._skip_programmed()
+        due = gammes.filtered(
             lambda g: g.next_date <= today + relativedelta(days=g.lead_days))
         due._generate_request()
 
