@@ -67,6 +67,8 @@ class OfasGamme(models.Model):
         return bool(self.env['maintenance.request'].search_count([
             ('ofas_gamme_id', '=', self.id),
             ('state', 'not in', ['done', 'cancelled']),
+            # les OT d'un programme annuel ne bloquent pas la génération au fil de l'eau
+            ('ofas_program_year', '=', False),
         ], limit=1))
 
     def _prepare_request_values(self):

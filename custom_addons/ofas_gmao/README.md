@@ -38,6 +38,12 @@ Il faut un Odoo **20** auto-hébergé ou Odoo.sh (Odoo Online n'accepte pas de m
 - L'échéance suivante est calculée sur le calendrier, pas sur la date de clôture.
 - La clôture d'un OT correctif exige le champ « Travaux réalisés ».
 
+## Programme annuel
+
+Maintenance > Configuration > Programme annuel crée tous les OT préventifs d'une année à venir, en lissant la
+charge par équipe (lundi à vendredi, samedi en option ; les gammes quotidiennes tous les jours, en option).
+Il recalcule les échéances des gammes ; les OT ouverts non commencés sont replacés, pas doublés.
+
 ## Pas encore inclus
 
 KPI (MTBF, MTTR, disponibilité, respect du préventif), pièces de rechange et stock, coûts,

@@ -1,4 +1,5 @@
 """Données fictives, à titre d'exemple uniquement."""
+import ast
 import io
 
 import openpyxl
@@ -6,6 +7,7 @@ from dateutil.relativedelta import relativedelta
 
 from odoo import fields
 from odoo.exceptions import UserError, ValidationError
+from odoo.fields import Domain
 from odoo.tests import HttpCase, TransactionCase, new_test_user, tagged
 from odoo.tools import BinaryBytes
 
@@ -141,6 +143,31 @@ class TestOfasGmao(TransactionCase):
         self.assertEqual((data['row_count'], cells[0]['status'], cells[2]['status']), (1, 'planned', 'forecast'))
         data = planning.get_data(monday, team_id=self.team.id, forecast=False)
         self.assertEqual(data['count'], 1)
+
+    def test_annual_program_levels_load_and_does_not_duplicate(self):
+        year = self.today.year + 1
+        gammes = self._gamme(unit='week', duration=2) | self._gamme(unit='week', duration=2)
+        daily = self._gamme(unit='day')
+        monthly = self._gamme(unit='month', next_date=self.today)
+        (gammes | daily | monthly).action_validate()
+        early = monthly._generate_request()
+        wizard = self.env['ofas.program'].create({'year': year})
+        wizard.action_generate()
+        first, second = gammes
+        dates = [set(g.request_ids.mapped('ofas_due_date')) for g in (first, second)]
+        self.assertIn(len(dates[0]), (52, 53))
+        self.assertFalse(dates[0] & dates[1], 'les deux gammes hebdomadaires doivent tomber des jours différents')
+        self.assertTrue(all(day.weekday() < 5 for day in dates[0] | dates[1]))
+        self.assertFalse(daily.request_ids)
+        self.assertEqual(len(monthly.request_ids), 12)
+        self.assertEqual(early.ofas_program_year, year)
+        domain = self.env.ref('ofas_gmao.backlog_action').domain
+        backlog = self.env['maintenance.request'].search(Domain(ast.literal_eval(domain)))
+        self.assertFalse(backlog & gammes.request_ids.filtered(lambda r: r.ofas_due_date.month == 12))
+        self.assertGreater(first.next_date.year, year)
+        count = len((gammes | monthly).request_ids)
+        self.env['ofas.program'].create({'year': year}).action_generate()
+        self.assertEqual(len((gammes | monthly).request_ids), count)
 
     def test_import(self):
         book = openpyxl.Workbook()

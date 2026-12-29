@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="program_view_form" model="ir.ui.view">
+        <field name="name">ofas.program.form</field>
+        <field name="model">ofas.program</field>
+        <field name="arch" type="xml">
+            <form>
+                <p invisible="report">
+                    Crée les OT préventifs de l'année pour toutes les gammes validées, en répartissant la charge
+                    de chaque équipe. L'opération peut durer plusieurs minutes.
+                </p>
+                <group invisible="report">
+                    <field name="year" options="{'useGrouping': false}"/>
+                    <field name="include_daily"/>
+                    <field name="work_saturday"/>
+                </group>
+                <field name="report" invisible="not report" nolabel="1"/>
+                <footer>
+                    <button name="action_generate" type="object" string="Générer les OT" class="btn-primary" invisible="report"/>
+                    <button string="Fermer" special="cancel"/>
+                </footer>
+            </form>
+        </field>
+    </record>
+
+    <record id="program_action" model="ir.actions.act_window">
+        <field name="name">Programme annuel</field>
+        <field name="res_model">ofas.program</field>
+        <field name="view_mode">form</field>
+        <field name="target">new</field>
+    </record>
+</odoo>

@@ -13,6 +13,7 @@ class MaintenanceRequest(models.Model):
     ofas_discipline = fields.Selection(DISCIPLINES, 'Discipline')
     ofas_gamme_id = fields.Many2one('ofas.gamme', 'Gamme', readonly=True, index=True)
     ofas_due_date = fields.Date('Échéance gamme', readonly=True, copy=False)
+    ofas_program_year = fields.Integer('Programme annuel', readonly=True, copy=False, index=True)
     ofas_location_id = fields.Many2one(related='equipment_id.ofas_location_id', store=True)
     ofas_criticality = fields.Selection(related='equipment_id.ofas_criticality', store=True)
     ofas_backlog_state = fields.Selection([
