@@ -143,6 +143,8 @@ class TestOfasGmao(TransactionCase):
         self.assertEqual((data['row_count'], cells[0]['status'], cells[2]['status']), (1, 'planned', 'forecast'))
         data = planning.get_data(monday, team_id=self.team.id, forecast=False)
         self.assertEqual(data['count'], 1)
+        data = planning.get_data(monday + relativedelta(weeks=8), team_id=self.team.id)
+        self.assertEqual(data['late_count'], 0)
 
     def test_annual_program_levels_load_and_does_not_duplicate(self):
         year = self.today.year + 1

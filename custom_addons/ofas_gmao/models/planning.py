@@ -61,7 +61,8 @@ class OfasPlanning(models.AbstractModel):
                 self._request_domain(discipline, team_id, location_id, maintenance_type) + [
                     ('state', 'not in', ['done', 'cancelled']),
                     ('schedule_date', '!=', False),
-                    ('schedule_date', '<', self._utc(days[0])),
+                    # un OT à venir n'est pas en retard, même s'il précède la période affichée
+                    ('schedule_date', '<', self._utc(min(days[0], today))),
                 ]),
         }
 
