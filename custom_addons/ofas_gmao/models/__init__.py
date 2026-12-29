@@ -1,1 +1,1 @@
-from . import location, equipment, gamme, request
+from . import location, equipment, gamme, planning, request

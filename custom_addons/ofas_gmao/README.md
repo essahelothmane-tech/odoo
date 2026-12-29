@@ -12,6 +12,7 @@ Complète l'application **Maintenance** d'Odoo pour la phase de post-commissioni
 | Demande d'intervention automatique sur anomalie (réglable ligne par ligne) | Colonne « DI si anomalie » de la gamme |
 | Backlog avec situation (attente pièces, arrêt, ressources…) | Maintenance > Backlog |
 | Historique des interventions | Maintenance > Historique |
+| Plan de charge hebdomadaire en Gantt, imprimable en A3 ou PDF | Maintenance > Planification |
 
 ## Installation
 

@@ -6,7 +6,7 @@ from dateutil.relativedelta import relativedelta
 
 from odoo import fields
 from odoo.exceptions import UserError, ValidationError
-from odoo.tests import TransactionCase, new_test_user, tagged
+from odoo.tests import HttpCase, TransactionCase, new_test_user, tagged
 from odoo.tools import BinaryBytes
 
 
@@ -128,6 +128,20 @@ class TestOfasGmao(TransactionCase):
         request.ofas_operation_ids.done = True
         self.assertTrue(request.ofas_ref)
 
+    def test_planning_shows_orders_and_forecast(self):
+        monday = self.today + relativedelta(days=7 - self.today.weekday())
+        gamme = self._gamme(next_date=monday, unit='day', interval=2, workers=2)
+        gamme.action_validate()
+        planning = self.env['ofas.planning']
+        data = planning.get_data(monday + relativedelta(days=3), team_id=self.team.id)
+        self.assertEqual((data['start'], data['count'], data['hours']), (monday, 4, 12.0))
+        gamme._generate_request()
+        data = planning.get_data(monday, team_id=self.team.id)
+        cells = data['zones'][0]['rows'][0]['cells']
+        self.assertEqual((data['row_count'], cells[0]['status'], cells[2]['status']), (1, 'planned', 'forecast'))
+        data = planning.get_data(monday, team_id=self.team.id, forecast=False)
+        self.assertEqual(data['count'], 1)
+
     def test_import(self):
         book = openpyxl.Workbook()
         sheet = book.active
@@ -147,3 +161,15 @@ class TestOfasGmao(TransactionCase):
         self.assertIn('introuvable', wizard.report)
         wizard.action_import()
         self.assertEqual(len(gamme.operation_ids), 2)
+
+
+@tagged('post_install', '-at_install')
+class TestOfasPlanningPage(HttpCase):
+
+    def test_page_renders_and_requires_login(self):
+        response = self.url_open('/ofas/planning', allow_redirects=False)
+        self.assertNotEqual(response.status_code, 200)
+        self.authenticate('admin', 'admin')
+        response = self.url_open('/ofas/planning?week=2027-W01&weeks=2&team=x')
+        self.assertEqual(response.status_code, 200)
+        self.assertIn('du 04/01/2027 au 17/01/2027', response.text)
