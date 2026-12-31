@@ -254,6 +254,15 @@ class TestOfasGmao(TransactionCase):
         move(planner, 'closed', ofas_closure_notes='Essai sans fuite')
         self.assertEqual(request.state, 'done')
 
+    def test_requester_reaches_the_maintenance_app(self):
+        requester = self._user('demandeur3', 'base.group_user')
+        menus = self.env['ir.ui.menu'].with_user(requester)
+        app = self.env.ref('maintenance.menu_maintenance_title')
+        self.assertIn(app.id, [menu['id'] for menu in menus.load_menus_root()['children']])
+        visible = menus._visible_menu_ids()
+        self.assertIn(self.env.ref('ofas_gmao.menu_my_requests').id, visible)
+        self.assertNotIn(self.env.ref('ofas_gmao.menu_backlog').id, visible)
+
     def test_parts_issued_from_stock(self):
         technician = self._user('technicien2', 'ofas_gmao.group_technician')
         self.team.member_ids = technician
