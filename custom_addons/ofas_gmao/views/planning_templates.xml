@@ -1,0 +1,147 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <template id="planning_page" name="Plan de charge hebdomadaire">
+        <t t-translation="off">
+        <html lang="fr">
+            <head>
+                <meta charset="utf-8"/>
+                <meta name="viewport" content="width=device-width, initial-scale=1"/>
+                <title>Plan de charge OFAS - S<t t-out="week_number"/></title>
+                <link rel="stylesheet" href="/ofas_gmao/static/src/planning/planning.css"/>
+                <script defer="defer" src="/ofas_gmao/static/src/planning/planning.js"/>
+            </head>
+            <body>
+                <t t-set="query" t-value="'&amp;weeks=%s&amp;discipline=%s&amp;team=%s&amp;location=%s&amp;type=%s&amp;filtered=1&amp;forecast=%s' % (data['weeks'], filters['discipline'] or '', filters['team_id'] or '', filters['location_id'] or '', filters['maintenance_type'] or '', '1' if filters['forecast'] else '')"/>
+                <nav class="toolbar">
+                    <a href="/odoo">← Odoo</a>
+                    <a t-attf-href="/ofas/planning?week={{ previous_week }}{{ query }}" title="Semaine précédente">◀</a>
+                    <form method="get" action="/ofas/planning">
+                        <input type="hidden" name="filtered" value="1"/>
+                        <label>Semaine <input type="week" name="week" t-att-value="week"/></label>
+                        <label>Durée
+                            <select name="weeks">
+                                <t t-foreach="[1, 2, 3, 4]" t-as="n">
+                                    <option t-att-value="n" t-att-selected="n == data['weeks'] or None"><t t-out="n"/> sem.</option>
+                                </t>
+                            </select>
+                        </label>
+                        <select name="location" aria-label="Zone">
+                            <option value="">Toutes les zones</option>
+                            <t t-foreach="locations" t-as="item">
+                                <option t-att-value="item.id" t-att-selected="item.id == filters['location_id'] or None"><t t-out="item.complete_name"/></option>
+                            </t>
+                        </select>
+                        <select name="discipline" aria-label="Discipline">
+                            <option value="">Toutes les disciplines</option>
+                            <t t-foreach="disciplines" t-as="item">
+                                <option t-att-value="item[0]" t-att-selected="item[0] == filters['discipline'] or None"><t t-out="item[1]"/></option>
+                            </t>
+                        </select>
+                        <select name="team" aria-label="Équipe">
+                            <option value="">Toutes les équipes</option>
+                            <t t-foreach="teams" t-as="item">
+                                <option t-att-value="item.id" t-att-selected="item.id == filters['team_id'] or None"><t t-out="item.name"/></option>
+                            </t>
+                        </select>
+                        <select name="type" aria-label="Type">
+                            <option value="">Préventif et correctif</option>
+                            <option value="preventive" t-att-selected="filters['maintenance_type'] == 'preventive' or None">Préventif</option>
+                            <option value="corrective" t-att-selected="filters['maintenance_type'] == 'corrective' or None">Correctif</option>
+                        </select>
+                        <label><input type="checkbox" name="forecast" value="1" t-att-checked="filters['forecast'] or None"/> Prévisions</label>
+                        <button type="submit" class="primary">Afficher</button>
+                    </form>
+                    <a t-attf-href="/ofas/planning?week={{ next_week }}{{ query }}" title="Semaine suivante">▶</a>
+                    <button type="button" id="print" class="primary">Imprimer / PDF</button>
+                </nav>
+
+                <header class="band">
+                    <div>
+                        <h1><b>OFAS</b> PLAN DE CHARGE</h1>
+                        <p>Semaine <t t-out="week_number"/> · Période de planification : du <t t-out="data['start'].strftime('%d/%m/%Y')"/> au <t t-out="data['end'].strftime('%d/%m/%Y')"/></p>
+                    </div>
+                    <div class="edited">Édité le <t t-out="edited"/><br/><small>Planification maintenance</small></div>
+                </header>
+
+                <section class="summary">
+                    <div><span>Interventions</span><strong t-out="data['count']"/></div>
+                    <div><span>Charge (heures-homme)</span><strong t-out="'%.0f' % data['hours']"/></div>
+                    <div t-attf-class="{{ 'late' if data['late_count'] else '' }}"><span>OT en retard avant la période</span><strong t-out="data['late_count']"/></div>
+                    <ul class="legend">
+                        <li><i class="bar mechanical"/>Mécanique</li>
+                        <li><i class="bar electrical"/>Électrique</li>
+                        <li><i class="bar instrumentation"/>Instrumentation</li>
+                        <li><i class="bar other"/>Autre</li>
+                        <li><i class="bar corrective"/>Correctif</li>
+                        <li><i class="bar mechanical forecast"/>Prévision (OT pas encore créé)</li>
+                        <li><i class="bar mechanical done">✓</i>Réalisé</li>
+                    </ul>
+                </section>
+
+                <div class="scroll">
+                    <table t-attf-class="weeks-{{ data['weeks'] }}">
+                        <thead>
+                            <tr>
+                                <th class="num">N°</th>
+                                <th class="tag">TAG équipement</th>
+                                <th class="task">Tâche</th>
+                                <th class="kind">Type</th>
+                                <th class="duration">Durée</th>
+                                <th class="resources">Ressources</th>
+                                <th t-foreach="data['days']" t-as="day" t-attf-class="day {{ 'weekend' if day['weekend'] else '' }} {{ 'today' if day['today'] else '' }}">
+                                    <b t-out="day['label']"/>
+                                    <small><t t-out="day['count']"/> interv.</small>
+                                    <small><t t-out="'%.0f' % day['hours']"/> h</small>
+                                </th>
+                            </tr>
+                        </thead>
+                        <tbody t-if="data['capacity']">
+                            <tr t-foreach="data['capacity']" t-as="team" class="load">
+                                <th colspan="6">Taux de charge · <t t-out="team['name']"/> (<t t-out="team['headcount']"/> pers., <t t-out="'%.0f' % team['available']"/> h/jour)</th>
+                                <td t-foreach="team['days']" t-as="day" t-attf-class="day {{ 'weekend' if data['days'][day_index]['weekend'] else '' }} {{ 'over' if day['rate'] > 100 else '' }}">
+                                    <b><t t-out="day['rate']"/> %</b><small><t t-out="'%.0f' % day['hours']"/> h</small>
+                                </td>
+                            </tr>
+                        </tbody>
+                        <tbody t-foreach="data['zones']" t-as="zone">
+                            <tr class="zone">
+                                <th t-att-colspan="6 + len(data['days'])">
+                                    <button type="button" aria-expanded="true"><span class="arrow">▾</span> <t t-out="zone['name']"/> (<t t-out="len(zone['rows'])"/>)</button>
+                                </th>
+                            </tr>
+                            <tr t-foreach="zone['rows']" t-as="row" class="line">
+                                <td class="num" t-out="row['number']"/>
+                                <td class="tag" t-att-title="row['equipment']">
+                                    <b t-out="row['tag']"/>
+                                    <span t-if="row['criticality'] == 'A'" class="critical">A</span>
+                                </td>
+                                <td class="task"><t t-out="row['name']"/> <small t-out="row['ref']"/></td>
+                                <td class="kind" t-out="'Corrective' if row['type'] == 'corrective' else row['discipline_label'] or 'Préventive'"/>
+                                <td class="duration" t-out="'%dh%02d' % divmod(round(row['duration'] * 60), 60)"/>
+                                <td class="resources" t-out="row['resources']"/>
+                                <t t-foreach="row['cells']" t-as="cell">
+                                    <td t-attf-class="day {{ 'weekend' if data['days'][cell_index]['weekend'] else '' }}">
+                                        <t t-if="cell">
+                                            <t t-set="color" t-value="'corrective' if row['type'] == 'corrective' else row['discipline']"/>
+                                            <a t-if="cell['id']" t-attf-class="bar {{ color }} {{ cell['status'] }}" t-att-title="cell['title']" t-attf-href="/odoo/maintenance-requests/{{ cell['id'] }}"><t t-if="cell['status'] == 'done'">✓</t></a>
+                                            <i t-else="" t-attf-class="bar {{ color }} forecast" t-att-title="cell['title']"/>
+                                        </t>
+                                    </td>
+                                </t>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+                <p t-if="not data['row_count']" class="empty">Aucun OT planifié ni échéance sur cette période.</p>
+                <footer>OFAS — Planification Maintenance · Plan de charge semaine <t t-out="week_number"/> · du <t t-out="data['start'].strftime('%d/%m/%Y')"/> au <t t-out="data['end'].strftime('%d/%m/%Y')"/></footer>
+            </body>
+        </html>
+        </t>
+    </template>
+
+    <record id="planning_action" model="ir.actions.act_url">
+        <field name="name">Planification</field>
+        <field name="url">/ofas/planning</field>
+        <field name="target">self</field>
+    </record>
+</odoo>

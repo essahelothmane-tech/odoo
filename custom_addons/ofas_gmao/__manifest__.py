@@ -1,0 +1,28 @@
+{
+    'name': 'GMAO OFAS',
+    'version': '20.0.1.10.0',
+    'category': 'Supply Chain/Maintenance',
+    'summary': 'Arborescence technique, gammes préventives, backlog et historique',
+    'description': "Arborescence technique, gammes préventives, backlog et historique des interventions.",
+    'depends': ['maintenance', 'stock', 'web_hierarchy'],
+    'data': [
+        'security/groups.xml',
+        'security/ir.access.csv',
+        'data/data.xml',
+        'views/location_views.xml',
+        'views/gamme_views.xml',
+        'views/equipment_views.xml',
+        'views/team_views.xml',
+        'views/technician_views.xml',
+        'views/request_views.xml',
+        'views/planning_templates.xml',
+        'wizard/gamme_import_views.xml',
+        'wizard/program_views.xml',
+        'views/menus.xml',
+    ],
+    'assets': {
+        'web.assets_backend': ['ofas_gmao/static/src/systray/*'],
+    },
+    'author': 'OFAS',
+    'license': 'LGPL-3',
+}

@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="maintenance_team_view_form" model="ir.ui.view">
+        <field name="name">maintenance.team.form.ofas</field>
+        <field name="model">maintenance.team</field>
+        <field name="inherit_id" ref="maintenance.maintenance_team_view_form"/>
+        <field name="arch" type="xml">
+            <xpath expr="//sheet" position="inside">
+                <group string="Capacité (plan de charge)">
+                    <field name="ofas_headcount"/>
+                    <field name="ofas_day_hours" widget="float_time"/>
+                </group>
+            </xpath>
+        </field>
+    </record>
+</odoo>
