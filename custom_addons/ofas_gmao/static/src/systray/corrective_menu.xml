@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<templates xml:space="preserve">
+    <t t-name="ofas_gmao.CorrectiveMenu">
+        <Dropdown t-if="this.state.allowed" position="'bottom-end'" beforeOpen="() => this.load()">
+            <button class="o_ofas_corrective" title="Nouvelles demandes correctives">
+                <i class="oi" data-icon="build" role="img" aria-label="Nouvelles demandes correctives"/>
+                <span t-if="this.state.count" class="badge rounded-pill text-bg-danger ms-1" t-out="this.state.count"/>
+            </button>
+            <t t-set-slot="content">
+                <div class="list-group list-group-flush" style="min-width: 300px; max-width: 380px;">
+                    <div class="list-group-item fw-bold">Demandes correctives à valider</div>
+                    <div t-if="!this.state.count" class="list-group-item text-muted">Aucune nouvelle demande.</div>
+                    <button t-foreach="this.state.requests" t-as="request" t-key="request.id" type="button"
+                            class="list-group-item list-group-item-action" t-on-click="() => this.open(request.id)">
+                        <div class="text-truncate"><b t-out="request.ofas_ref"/> <t t-out="request.name"/></div>
+                        <small class="text-muted" t-out="request.equipment_id ? request.equipment_id.display_name : ''"/>
+                    </button>
+                    <button t-if="this.state.count" type="button" class="list-group-item list-group-item-action text-center text-primary"
+                            t-on-click="() => this.openAll()">Voir les <t t-out="this.state.count"/> demandes</button>
+                </div>
+            </t>
+        </Dropdown>
+    </t>
+</templates>

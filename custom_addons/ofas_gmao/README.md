@@ -52,6 +52,12 @@ Chaque OT porte ses pièces et ressources. Pour un article géré en stock, l'OT
 disponible et « Sortir les pièces du stock » crée le mouvement dans l'Inventaire, référencé par le
 numéro d'OT. Une sortie impossible faute de stock est refusée ; un retour se fait dans l'Inventaire.
 
+## Préparation et notifications
+
+Les ressources humaines ont leur onglet : un intervenant affecté devient assigné de l'OT. Le mode
+opératoire se joint en PDF pendant la préparation. La clé mécanique, en haut de l'écran, avertit les
+planificateurs et responsables des nouvelles demandes correctives.
+
 ## Capacité
 
 Sur chaque équipe (Maintenance > Configuration > Équipes), l'effectif disponible et la durée

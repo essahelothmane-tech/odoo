@@ -27,7 +27,14 @@ class MaintenanceRequest(models.Model):
     ofas_skills = fields.Char('Compétences requises')
     ofas_safety = fields.Text('Consignation / sécurité / HSE')
     ofas_constraints = fields.Text("Contraintes d'exploitation")
-    ofas_resource_ids = fields.One2many('ofas.request.resource', 'request_id', 'Ressources', copy=True)
+    ofas_resource_ids = fields.One2many(
+        'ofas.request.resource', 'request_id', 'Pièces et matériel',
+        domain=[('category', '!=', 'human')], copy=True)
+    ofas_human_ids = fields.One2many(
+        'ofas.request.resource', 'request_id', 'Ressources humaines',
+        domain=[('category', '=', 'human')], copy=True)
+    ofas_method_file = fields.Binary('Mode opératoire (PDF)', attachment=True, copy=True)
+    ofas_method_filename = fields.Char('Nom du fichier', copy=True)
     ofas_closure_notes = fields.Text('Notes de clôture', copy=False)
     ofas_age_days = fields.Integer('Ancienneté (jours)', compute='_compute_ofas_age_days')
     ofas_symptom = fields.Text('Symptôme constaté')
@@ -65,6 +72,24 @@ class MaintenanceRequest(models.Model):
             start = request.create_date.date() if request.create_date else today
             request.ofas_age_days = max((end - start).days, 0)
 
+    @api.constrains('ofas_method_file')
+    def _check_ofas_method_file(self):
+        for request in self:
+            if request.ofas_method_file and not request.ofas_method_file.content.startswith(b'%PDF'):
+                raise ValidationError("Le mode opératoire doit être un fichier PDF.")
+
+    def _ofas_notify_new_corrective(self):
+        """Avertit préparateurs et responsables des nouvelles demandes correctives."""
+        demands = self.filtered(lambda r: r.ofas_status == 'di_new' and r.maintenance_type == 'corrective')
+        if not demands:
+            return
+        planners = self.env.ref('ofas_gmao.group_planner').sudo().all_user_ids
+        for request in demands:
+            message = {'id': request.id, 'title': f'{request.ofas_ref} - {request.name}',
+                       'equipment': request.sudo().equipment_id.display_name or ''}
+            for user in planners.filtered(lambda u: request.company_id in u.company_ids):
+                user._bus_send('ofas_gmao/new_request', message)
+
     def _ofas_has_role(self, role):
         self.ensure_one()
         user = self.env.user
@@ -97,6 +122,7 @@ class MaintenanceRequest(models.Model):
             code = 'ofas.ot.preventive' if request.maintenance_type == 'preventive' else 'ofas.ot.corrective'
             request.ofas_ref = self.env['ir.sequence'].sudo().next_by_code(code)
         requests._check_ofas_report()
+        requests._ofas_notify_new_corrective()
         return requests
 
     def write(self, vals):

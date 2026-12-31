@@ -64,6 +64,7 @@
                         <group>
                             <field name="ofas_technical_description"/>
                             <field name="ofas_method"/>
+                            <field name="ofas_method_filename" invisible="1"/>
                             <field name="ofas_skills"/>
                         </group>
                         <group>
@@ -72,8 +73,22 @@
                             <field name="ofas_constraints"/>
                         </group>
                     </group>
+                    <separator string="Mode opératoire joint (PDF)"/>
+                    <field name="ofas_method_file" widget="pdf_viewer" filename="ofas_method_filename"
+                           readonly="ofas_status not in ('cree', 'crpr')"/>
                 </page>
-                <page string="Pièces et ressources" name="ofas_parts" invisible="ofas_status in ('di_new', 'di_refused')">
+                <page string="Ressources humaines" name="ofas_humans" invisible="ofas_status in ('di_new', 'di_refused')">
+                    <field name="ofas_human_ids" context="{'default_category': 'human'}">
+                        <list editable="bottom">
+                            <field name="category" column_invisible="True"/>
+                            <field name="user_id" options="{'no_create': True}"/>
+                            <field name="name" string="Fonction / compétence"/>
+                            <field name="quantity" string="Heures prévues" widget="float_time" sum="Total"/>
+                            <field name="availability"/>
+                        </list>
+                    </field>
+                </page>
+                <page string="Pièces et matériel" name="ofas_parts" invisible="ofas_status in ('di_new', 'di_refused')">
                     <button name="action_ofas_issue_parts" type="object" string="Sortir les pièces du stock"
                             class="btn-secondary mb-2" groups="ofas_gmao.group_technician"
                             confirm="Sortir du stock les pièces non encore sorties ?"

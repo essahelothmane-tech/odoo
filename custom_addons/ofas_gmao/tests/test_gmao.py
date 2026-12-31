@@ -1,6 +1,7 @@
 """Données fictives, à titre d'exemple uniquement."""
 import ast
 import io
+from unittest.mock import patch
 
 import openpyxl
 from dateutil.relativedelta import relativedelta
@@ -253,6 +254,26 @@ class TestOfasGmao(TransactionCase):
             move(technician, 'closed', ofas_closure_notes='Vu')
         move(planner, 'closed', ofas_closure_notes='Essai sans fuite')
         self.assertEqual(request.state, 'done')
+
+    def test_method_pdf_human_resources_and_new_request_notice(self):
+        planner = self._user('planificateur4', 'ofas_gmao.group_planner')
+        technician = self._user('technicien4', 'ofas_gmao.group_technician')
+        with patch.object(type(planner), '_bus_send', autospec=True) as send:
+            request = self.env['maintenance.request'].create(
+                {'name': 'Panne exemple', 'equipment_id': self.equipment.id, 'maintenance_type': 'corrective'})
+        notified = [call.args[0] for call in send.call_args_list if call.args[1] == 'ofas_gmao/new_request']
+        self.assertIn(planner, notified)
+        self.assertNotIn(technician, notified)
+
+        request.with_user(planner).write({'ofas_human_ids': [fields.Command.create(
+            {'category': 'human', 'user_id': technician.id, 'quantity': 2})]})
+        self.assertEqual(request.ofas_human_ids.name, technician.name)
+        self.assertFalse(request.ofas_resource_ids)
+        self.assertIn(technician, request.user_ids)
+
+        with self.assertRaises(ValidationError), self.env.cr.savepoint():
+            request.ofas_method_file = BinaryBytes(b'pas un pdf')
+        request.ofas_method_file = BinaryBytes(b'%PDF-1.4 exemple')
 
     def test_requester_reaches_the_maintenance_app(self):
         requester = self._user('demandeur3', 'base.group_user')

@@ -15,6 +15,7 @@ class OfasRequestResource(models.Model):
         ('human', 'Humain'), ('parts', 'Pièces de rechange'), ('tool', 'Outillage'),
         ('access', 'Accès'), ('handling', 'Manutention'),
     ], 'Catégorie', required=True, default='parts')
+    user_id = fields.Many2one('res.users', 'Intervenant', domain=[('share', '=', False)], index=True)
     product_id = fields.Many2one('product.product', 'Article', domain=[('type', '=', 'consu')], index=True)
     name = fields.Char('Désignation', compute='_compute_name', precompute=True, store=True, readonly=False, required=True)
     quantity = fields.Float('Quantité', default=1)
@@ -28,11 +29,23 @@ class OfasRequestResource(models.Model):
     move_id = fields.Many2one('stock.move', 'Mouvement de stock', readonly=True, copy=False)
     issued = fields.Boolean('Sorti', compute='_compute_issued')
 
-    @api.depends('product_id')
+    @api.depends('product_id', 'user_id')
     def _compute_name(self):
         for line in self:
-            if line.product_id:
-                line.name = line.product_id.display_name
+            if line.product_id or line.user_id:
+                line.name = (line.product_id or line.user_id).display_name
+
+    @api.model_create_multi
+    def create(self, vals_list):
+        lines = super().create(vals_list)
+        lines._assign_workers()
+        return lines
+
+    def _assign_workers(self):
+        """Un intervenant affecté devient assigné de l'OT : il le voit et peut l'exécuter."""
+        for line in self.filtered(lambda line: line.category == 'human' and line.user_id):
+            line.request_id.check_access('write')
+            line.request_id.sudo().user_ids = [fields.Command.link(line.user_id.id)]
 
     @api.depends('product_id')
     def _compute_location_id(self):
@@ -70,7 +83,10 @@ class OfasRequestResource(models.Model):
                 {'product_id', 'quantity', 'location_id', 'request_id'} & vals.keys()
                 and any(line.move_id for line in self))):
             raise UserError("Une pièce sortie du stock ne se modifie plus : faites un retour dans l'Inventaire.")
-        return super().write(vals)
+        result = super().write(vals)
+        if 'user_id' in vals:
+            self._assign_workers()
+        return result
 
     @api.ondelete(at_uninstall=False)
     def _unlink_except_issued(self):
