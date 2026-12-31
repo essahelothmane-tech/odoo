@@ -23,6 +23,7 @@ class MaintenanceRequest(models.Model):
     ofas_wait = fields.Selection(WAITS, 'En attente de', tracking=True, copy=False)
     # préparation
     ofas_technical_description = fields.Text('Description technique')
+    ofas_tasks = fields.Text('Opérations à réaliser', copy=True)
     ofas_method = fields.Text('Mode opératoire')
     ofas_skills = fields.Char('Compétences requises')
     ofas_safety = fields.Text('Consignation / sécurité / HSE')
@@ -125,7 +126,19 @@ class MaintenanceRequest(models.Model):
         requests._ofas_notify_new_corrective()
         return requests
 
+    def _check_inspector_write(self, vals):
+        """Un inspecteur remplit la check-list, sans toucher au reste de l'OT."""
+        user = self.env.user
+        if (self.env.su or user.has_group('ofas_gmao.group_technician')
+                or not user.has_group('ofas_gmao.group_inspector')):
+            return
+        only_lines = set(vals) == {'ofas_operation_ids'} and all(
+            command[0] in (1, 4) for command in vals['ofas_operation_ids'])
+        if not only_lines and any(request.owner_user_id != user for request in self):
+            raise UserError("Un inspecteur renseigne seulement la check-list des OT préventifs.")
+
     def write(self, vals):
+        self._check_inspector_write(vals)
         status = vals.get('ofas_status')
         if status in ('cancelled', 'di_refused') and self.sudo().ofas_resource_ids.move_id:
             raise UserError("Des pièces sont sorties pour cet OT : retournez-les avant de l'annuler.")
@@ -159,7 +172,9 @@ class MaintenanceRequest(models.Model):
         """Données exigées pour entrer dans un statut."""
         for request in self:
             missing = {
-                'sopl': not request.ofas_operation_ids and "les opérations à réaliser (check-list)",
+                'sopl': not (request.ofas_tasks or '').strip()
+                        and not (request.maintenance_type == 'preventive' and request.ofas_operation_ids)
+                        and "les opérations à réaliser",
                 'planned': not (request.schedule_date and request.schedule_end) and "les dates planifiées",
                 'running': not (request.maintenance_team_id or request.user_ids) and "l'équipe ou le responsable",
                 'done_exec': not (request.ofas_hours or (request.ofas_work_done or '').strip())
@@ -258,13 +273,27 @@ class OfasRequestOperation(models.Model):
         outside = (self.use_min and number < self.min_value) or (self.use_max and number > self.max_value)
         return 'anomaly' if outside else 'ok'
 
+    def _check_filling(self, vals):
+        if self.env.su or not {'value', 'result', 'note'} & vals.keys():
+            return
+        if not self.env.user.has_group('ofas_gmao.group_inspector'):
+            raise UserError("La check-list est renseignée par l'inspecteur, le technicien ou le planificateur.")
+        if any(line.request_id.maintenance_type != 'preventive' for line in self):
+            raise UserError("La check-list concerne les OT préventifs.")
+
     @api.model_create_multi
     def create(self, vals_list):
         lines = super().create(vals_list)
+        for line, vals in zip(lines, vals_list):
+            line._check_filling({key: value for key, value in vals.items() if value})
         lines._apply_results()
         return lines
 
     def write(self, vals):
+        self._check_filling(vals)
+        if (not self.env.su and not self.env.user.has_group('ofas_gmao.group_planner')
+                and vals.keys() - {'value', 'result', 'note'}):
+            raise UserError("Seul le planificateur modifie la liste des contrôles.")
         result = super().write(vals)
         if {'value', 'result'} & vals.keys():
             self._apply_results(from_value='value' in vals)

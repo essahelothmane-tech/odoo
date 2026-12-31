@@ -13,6 +13,8 @@ ACCOUNTS = [
     ('tech.meca', 'Technicien Mécanique (test)', 'ofas_gmao.group_technician', 'Maintenance Mécanique'),
     ('tech.elec', 'Technicien Électrique (test)', 'ofas_gmao.group_technician', 'Maintenance Électrique'),
     ('tech.instr', 'Technicien Instrumentation (test)', 'ofas_gmao.group_technician', 'Maintenance Instrumentation'),
+    ('inspecteur', 'Inspecteur (test)', 'ofas_gmao.group_inspector',
+     ('Maintenance Mécanique', 'Maintenance Électrique', 'Maintenance Instrumentation')),
     ('planificateur', 'Planificateur (test)', 'ofas_gmao.group_planner', None),
     ('responsable', 'Responsable Fiabilité (test)', 'maintenance.group_equipment_manager', None),
 ]
@@ -23,16 +25,17 @@ for login, name, group, team_name in ACCOUNTS:
     if env['res.users'].with_context(active_test=False).search_count([('login', '=', login)]):
         print(f'{login} : déjà présent, non modifié')
         continue
-    team = env['maintenance.team'].with_context(lang=lang).search([('name', '=', team_name)]) if team_name else None
-    assert team is None or len(team) == 1, f'Équipe introuvable : {team_name}'
+    names = [team_name] if isinstance(team_name, str) else list(team_name or [])
+    teams = env['maintenance.team'].with_context(lang=lang).search([('name', 'in', names)])
+    assert len(teams) == len(names), f'Équipe introuvable : {names}'
     password = secrets.token_urlsafe(9)
     user = env['res.users'].with_context(no_reset_password=True).create({
         'name': name, 'login': login, 'password': password, 'lang': lang, 'tz': 'Africa/Casablanca',
         'group_ids': [(6, 0, [env.ref(group or 'base.group_user').id])],
     })
-    if team:
+    for team in teams:
         team.member_ids = [(4, user.id)]
-    lines.append(f'{login}\t{password}\t{name}' + (f'\t{team_name}' if team_name else ''))
+    lines.append(f'{login}\t{password}\t{name}' + (f'\t{", ".join(names)}' if names else ''))
     print(f'{login} : créé')
 
 if lines:

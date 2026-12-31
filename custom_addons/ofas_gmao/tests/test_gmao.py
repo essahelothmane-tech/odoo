@@ -7,7 +7,7 @@ import openpyxl
 from dateutil.relativedelta import relativedelta
 
 from odoo import fields
-from odoo.exceptions import UserError, ValidationError
+from odoo.exceptions import AccessError, UserError, ValidationError
 from odoo.fields import Domain
 from odoo.tests import HttpCase, TransactionCase, new_test_user, tagged
 from odoo.tools import BinaryBytes
@@ -105,9 +105,9 @@ class TestOfasGmao(TransactionCase):
             temperature.value = 'chaud'
 
     def test_technician_anomaly_creates_request(self):
-        user = new_test_user(self.env, login='ofas_tech', groups='base.group_user')
+        user = new_test_user(self.env, login='ofas_tech', groups='ofas_gmao.group_technician')
         request = self.env['maintenance.request'].create({
-            'name': 'Ronde exemple', 'equipment_id': self.equipment.id, 'user_ids': [fields.Command.set(user.ids)],
+            'name': 'Ronde exemple', 'maintenance_type': 'preventive', 'equipment_id': self.equipment.id, 'user_ids': [fields.Command.set(user.ids)],
             'ofas_operation_ids': [fields.Command.create({'name': 'Fuite'})],
         })
         line = request.with_user(user).ofas_operation_ids
@@ -122,14 +122,13 @@ class TestOfasGmao(TransactionCase):
         request.write({'ofas_work_done': 'Remplacement', 'state': 'done'})
         self.assertEqual(request.close_date, self.today)
 
-    def test_plain_user_can_report_and_tick_own_operations(self):
+    def test_plain_user_reports_but_does_not_fill_checklists(self):
         user = new_test_user(self.env, login='ofas_operator', groups='base.group_user')
-        request = self.env['maintenance.request'].with_user(user).create({
-            'name': 'Demande exemple', 'equipment_id': self.equipment.id,
-            'ofas_operation_ids': [fields.Command.create({'name': 'Vérifier'})],
-        })
-        request.ofas_operation_ids.done = True
+        request = self.env['maintenance.request'].with_user(user).create(
+            {'name': 'Demande exemple', 'equipment_id': self.equipment.id})
         self.assertTrue(request.ofas_ref)
+        with self.assertRaises(AccessError):
+            request.ofas_operation_ids = [fields.Command.create({'name': 'Vérifier'})]
 
     def test_planning_shows_orders_and_forecast(self):
         monday = self.today + relativedelta(days=7 - self.today.weekday())
@@ -241,7 +240,7 @@ class TestOfasGmao(TransactionCase):
         move(planner, 'crpr', ofas_wait='atpd')
         with self.assertRaises(ValidationError), self.env.cr.savepoint():
             move(planner, 'sopl')
-        move(planner, 'sopl', ofas_operation_ids=[fields.Command.create({'name': 'Remplacer le joint'})],
+        move(planner, 'sopl', ofas_tasks='Remplacer le joint',
              ofas_resource_ids=[fields.Command.create({'name': 'Joint', 'category': 'parts'})])
         move(planner, 'planned', schedule_date=fields.Datetime.now(),
              schedule_end=fields.Datetime.now() + relativedelta(hours=2))
@@ -274,6 +273,31 @@ class TestOfasGmao(TransactionCase):
         with self.assertRaises(ValidationError), self.env.cr.savepoint():
             request.ofas_method_file = BinaryBytes(b'pas un pdf')
         request.ofas_method_file = BinaryBytes(b'%PDF-1.4 exemple')
+
+    def test_checklist_is_preventive_and_filled_by_inspector(self):
+        inspector = self._user('inspecteur', 'ofas_gmao.group_inspector')
+        requester = self._user('demandeur5', 'base.group_user')
+        self.team.member_ids = inspector
+        gamme = self._gamme()
+        gamme.action_validate()
+        request = gamme._generate_request()
+        line = request.ofas_operation_ids
+        request.with_user(inspector).write(
+            {'ofas_operation_ids': [fields.Command.update(line.id, {'result': 'anomaly'})]})
+        self.assertEqual(line.result, 'anomaly')
+        self.assertTrue(line.anomaly_request_id)
+        with self.assertRaises(UserError):
+            request.with_user(inspector).write({'ofas_work_done': 'x'})
+        with self.assertRaises(UserError):
+            request.with_user(inspector).write({'ofas_status': 'running'})
+        with self.assertRaises(UserError):
+            line.with_user(inspector).name = 'Autre'
+        corrective = line.anomaly_request_id
+        corrective.ofas_operation_ids = [fields.Command.create({'name': 'Exemple'})]
+        with self.assertRaises(UserError):
+            corrective.ofas_operation_ids.with_user(self._user('planif5', 'ofas_gmao.group_planner')).result = 'ok'
+        with self.assertRaises((UserError, AccessError)):
+            line.with_user(requester).result = 'ok'
 
     def test_requester_reaches_the_maintenance_app(self):
         requester = self._user('demandeur3', 'base.group_user')

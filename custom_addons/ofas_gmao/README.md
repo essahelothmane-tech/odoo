@@ -52,6 +52,12 @@ Chaque OT porte ses pièces et ressources. Pour un article géré en stock, l'OT
 disponible et « Sortir les pièces du stock » crée le mouvement dans l'Inventaire, référencé par le
 numéro d'OT. Une sortie impossible faute de stock est refusée ; un retour se fait dans l'Inventaire.
 
+## Check-list et inspection
+
+La check-list concerne les OT préventifs. L'Inspecteur la remplit sur les OT de ses équipes, sans
+toucher au reste ; technicien, planificateur et responsable peuvent aussi la remplir. Sur un OT
+correctif, les « Opérations à réaliser » se saisissent dans la préparation.
+
 ## Préparation et notifications
 
 Les ressources humaines ont leur onglet : un intervenant affecté devient assigné de l'OT. Le mode

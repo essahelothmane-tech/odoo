@@ -6,14 +6,17 @@ access_gamme_manager,gamme manager,ofas.gamme,maintenance.group_equipment_manage
 gamme_company_rule,gamme multi-company,ofas.gamme,,crud,"[('company_id', 'in', company_ids + [False])]"
 access_gamme_op_user,gamme operation user,ofas.gamme.operation,base.group_user,r,
 access_gamme_op_manager,gamme operation manager,ofas.gamme.operation,maintenance.group_equipment_manager,crud,
-access_request_op_user,request operation user,ofas.request.operation,base.group_user,crud,"['|', '|', ('request_id.owner_user_id', '=', user.id), ('request_id.message_partner_ids', 'in', [user.partner_id.id]), ('request_id.user_ids', 'in', user.id)]"
+access_request_op_user,request operation user,ofas.request.operation,base.group_user,r,"['|', '|', ('request_id.owner_user_id', '=', user.id), ('request_id.message_partner_ids', 'in', [user.partner_id.id]), ('request_id.user_ids', 'in', user.id)]"
 access_request_op_manager,request operation manager,ofas.request.operation,maintenance.group_equipment_manager,crud,
 access_gamme_import,gamme import,ofas.gamme.import,maintenance.group_equipment_manager,crud,
 access_program,annual program,ofas.program,maintenance.group_equipment_manager,crud,
 access_request_technician,team requests technician,maintenance.request,group_technician,ru,"[('maintenance_team_id.member_ids', 'in', user.id)]"
 access_request_planner,all requests planner,maintenance.request,group_planner,crud,
-access_request_op_technician,team check-list technician,ofas.request.operation,group_technician,ru,"[('request_id.maintenance_team_id.member_ids', 'in', user.id)]"
+access_request_op_technician,team check-list technician,ofas.request.operation,group_technician,ru,"['|', ('request_id.maintenance_team_id.member_ids', 'in', user.id), ('request_id.user_ids', 'in', user.id)]"
 access_request_op_planner,check-list planner,ofas.request.operation,group_planner,crud,
 access_resource_user,own resources,ofas.request.resource,base.group_user,crud,"['|', '|', ('request_id.owner_user_id', '=', user.id), ('request_id.message_partner_ids', 'in', [user.partner_id.id]), ('request_id.user_ids', 'in', user.id)]"
-access_resource_technician,team resources technician,ofas.request.resource,group_technician,crud,"[('request_id.maintenance_team_id.member_ids', 'in', user.id)]"
+access_resource_technician,team resources technician,ofas.request.resource,group_technician,crud,"['|', ('request_id.maintenance_team_id.member_ids', 'in', user.id), ('request_id.user_ids', 'in', user.id)]"
 access_resource_planner,resources planner,ofas.request.resource,group_planner,crud,
+access_request_inspector,team preventive orders inspector,maintenance.request,group_inspector,ru,"[('maintenance_team_id.member_ids', 'in', user.id), ('maintenance_type', '=', 'preventive')]"
+access_request_op_inspector,team check-list inspector,ofas.request.operation,group_inspector,ru,"['&', '|', ('request_id.maintenance_team_id.member_ids', 'in', user.id), ('request_id.user_ids', 'in', user.id), ('request_id.maintenance_type', '=', 'preventive')]"
+access_resource_inspector,team resources inspector,ofas.request.resource,group_inspector,r,"['|', ('request_id.maintenance_team_id.member_ids', 'in', user.id), ('request_id.user_ids', 'in', user.id)]"

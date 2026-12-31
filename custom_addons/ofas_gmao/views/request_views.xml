@@ -63,6 +63,7 @@
                     <group>
                         <group>
                             <field name="ofas_technical_description"/>
+                            <field name="ofas_tasks"/>
                             <field name="ofas_method"/>
                             <field name="ofas_method_filename" invisible="1"/>
                             <field name="ofas_skills"/>
@@ -121,7 +122,8 @@
                         </group>
                     </group>
                 </page>
-                <page string="Check-list" name="ofas_operations" invisible="ofas_status in ('di_new', 'di_refused')">
+                <page string="Check-list" name="ofas_operations"
+                      invisible="maintenance_type != 'preventive' or ofas_status in ('di_new', 'di_refused')">
                     <field name="ofas_operation_ids" mode="list,kanban">
                         <!-- sur téléphone : une carte par contrôle, à toucher pour saisir -->
                         <kanban>
