@@ -140,8 +140,14 @@ class OfasPlanning(models.AbstractModel):
                 discipline=request.ofas_discipline or 'other',
                 discipline_label=labels.get(request.ofas_discipline, ''),
                 duration=request.duration,
-                resources=self._resources(request.user_ids, request.maintenance_team_id, workers),
+                resources=self._resources(
+                    request.user_ids, request.maintenance_team_id, workers,
+                    request.ofas_human_ids.technician_id),
             )
+            names = request.ofas_human_ids.technician_id.mapped('name')
+            if names:
+                row.setdefault('technicians', {}).update(dict.fromkeys(names))
+                row['resources'] = ', '.join(row['technicians'])
             # charge en heures-homme ; au-delà d'une journée, on compte 8 h par jour et par personne
             hours = (request.duration if span == 1 else min(request.duration / span, 8)) * workers
             for index, day in enumerate(days):
@@ -191,6 +197,9 @@ class OfasPlanning(models.AbstractModel):
                 count += 1
                 due = gamme.next_date + step * count
 
-    def _resources(self, users, team, workers):
+    def _resources(self, users, team, workers, technicians=None):
+        # les intervenants nommés à la préparation priment sur les comptes assignés
+        if technicians:
+            return ', '.join(technicians.mapped('name'))
         label = ', '.join(users.mapped('name')) or team.name or ''
         return f'{label} ({workers} pers.)' if workers > 1 else label

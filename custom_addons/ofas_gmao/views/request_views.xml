@@ -84,8 +84,9 @@
                     <field name="ofas_human_ids" context="{'default_category': 'human'}">
                         <list editable="bottom">
                             <field name="category" column_invisible="True"/>
-                            <field name="user_id" options="{'no_create': True}"/>
-                            <field name="name" string="Fonction / compétence"/>
+                            <field name="technician_id" options="{'no_create': True}"/>
+                            <field name="user_id" optional="show" options="{'no_create': True}"/>
+                            <field name="name" string="Fonction / compétence" optional="hide"/>
                             <field name="quantity" string="Heures prévues" widget="float_time" sum="Total"/>
                             <field name="availability"/>
                         </list>

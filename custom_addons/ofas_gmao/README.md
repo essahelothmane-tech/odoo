@@ -52,6 +52,12 @@ Un préventif est directement un ordre de travail : il n'a jamais le statut de d
 Une demande d'intervention est toujours corrective et devient un OT correctif à sa validation.
 Le backlog et l'historique ont chacun deux rubriques : préventif et correctif.
 
+## Intervenants
+
+Les personnes sans compte Odoo se saisissent dans « Maintenance > Intervenants » (ou
+`tools/import_technicians.py`), se choisissent dans l'onglet « Ressources humaines » de l'OT
+et apparaissent par leur nom dans la planification.
+
 ## Pièces
 
 Chaque OT porte ses pièces et ressources. Pour un article géré en stock, l'OT montre la quantité

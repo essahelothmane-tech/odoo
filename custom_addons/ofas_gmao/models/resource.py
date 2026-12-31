@@ -15,7 +15,8 @@ class OfasRequestResource(models.Model):
         ('human', 'Humain'), ('parts', 'Pièces de rechange'), ('tool', 'Outillage'),
         ('access', 'Accès'), ('handling', 'Manutention'),
     ], 'Catégorie', required=True, default='parts')
-    user_id = fields.Many2one('res.users', 'Intervenant', domain=[('share', '=', False)], index=True)
+    technician_id = fields.Many2one('ofas.technician', 'Intervenant', index=True, ondelete='restrict')
+    user_id = fields.Many2one('res.users', 'Compte Odoo', domain=[('share', '=', False)], index=True)
     product_id = fields.Many2one('product.product', 'Article', domain=[('type', '=', 'consu')], index=True)
     name = fields.Char('Désignation', compute='_compute_name', precompute=True, store=True, readonly=False, required=True)
     quantity = fields.Float('Quantité', default=1)
@@ -29,11 +30,12 @@ class OfasRequestResource(models.Model):
     move_id = fields.Many2one('stock.move', 'Mouvement de stock', readonly=True, copy=False)
     issued = fields.Boolean('Sorti', compute='_compute_issued')
 
-    @api.depends('product_id', 'user_id')
+    @api.depends('product_id', 'technician_id', 'user_id')
     def _compute_name(self):
         for line in self:
-            if line.product_id or line.user_id:
-                line.name = (line.product_id or line.user_id).display_name
+            source = line.product_id or line.technician_id or line.user_id
+            if source:
+                line.name = source.display_name
 
     @api.model_create_multi
     def create(self, vals_list):

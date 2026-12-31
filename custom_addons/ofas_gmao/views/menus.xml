@@ -45,4 +45,6 @@
               action="location_action" sequence="2"/>
     <menuitem id="menu_gamme_import" name="Importer les gammes" parent="maintenance.menu_maintenance_configuration"
               action="gamme_import_action" sequence="10"/>
+    <menuitem id="menu_technician" name="Intervenants" parent="maintenance.menu_maintenance_title"
+              groups="group_planner" action="technician_action" sequence="2"/>
 </odoo>

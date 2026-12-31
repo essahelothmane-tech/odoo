@@ -20,3 +20,6 @@ access_resource_planner,resources planner,ofas.request.resource,group_planner,cr
 access_request_inspector,team preventive orders inspector,maintenance.request,group_inspector,ru,"[('maintenance_team_id.member_ids', 'in', user.id), ('maintenance_type', '=', 'preventive')]"
 access_request_op_inspector,team check-list inspector,ofas.request.operation,group_inspector,ru,"['&', '|', ('request_id.maintenance_team_id.member_ids', 'in', user.id), ('request_id.user_ids', 'in', user.id), ('request_id.maintenance_type', '=', 'preventive')]"
 access_resource_inspector,team resources inspector,ofas.request.resource,group_inspector,r,"['|', ('request_id.maintenance_team_id.member_ids', 'in', user.id), ('request_id.user_ids', 'in', user.id)]"
+access_technician_user,technician read,ofas.technician,base.group_user,r,
+access_technician_planner,technician planner,ofas.technician,group_planner,crud,
+access_technician_manager,technician manager,ofas.technician,maintenance.group_equipment_manager,crud,

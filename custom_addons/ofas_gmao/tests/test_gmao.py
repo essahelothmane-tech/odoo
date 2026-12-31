@@ -197,6 +197,19 @@ class TestOfasGmao(TransactionCase):
             self.assertEqual(self.env['maintenance.request'].search(
                 domain & Domain('id', 'in', (order | demand).ids)), expected)
 
+    def test_named_technicians_without_account(self):
+        technician = self.env['ofas.technician'].create({'name': 'Intervenant Exemple', 'team_id': self.team.id})
+        monday = self.today - relativedelta(days=self.today.weekday())
+        order = self.env['maintenance.request'].create({
+            'name': 'Ronde exemple', 'maintenance_type': 'preventive', 'equipment_id': self.equipment.id,
+            'maintenance_team_id': self.team.id, 'schedule_date': fields.Datetime.to_datetime(monday) + relativedelta(hours=9),
+            'ofas_human_ids': [fields.Command.create({'category': 'human', 'technician_id': technician.id})],
+        })
+        self.assertEqual(order.ofas_human_ids.name, 'Intervenant Exemple')
+        self.assertFalse(order.ofas_human_ids.user_id)
+        data = self.env['ofas.planning'].get_data(monday, forecast=False, team_id=self.team.id)
+        self.assertEqual([row['resources'] for zone in data['zones'] for row in zone['rows']], ['Intervenant Exemple'])
+
     def test_annual_program_daily_on_one_month(self):
         year = self.today.year + 1
         daily = self._gamme(unit='day', next_date=self.today)

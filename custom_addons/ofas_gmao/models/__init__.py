@@ -1,1 +1,1 @@
-from . import location, equipment, gamme, planning, request, team, resource
+from . import location, equipment, gamme, planning, request, team, technician, resource
