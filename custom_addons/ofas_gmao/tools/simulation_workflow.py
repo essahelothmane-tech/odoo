@@ -64,7 +64,7 @@ with sync_playwright() as p:
         settle()
 
     def open_request(request_id):
-        page.goto(f'{URL}/odoo/action-ofas_gmao.backlog_action/{request_id}')
+        page.goto(f'{URL}/odoo/action-ofas_gmao.backlog_corrective_action/{request_id}')
         page.wait_for_selector('.o_form_view')
         settle()
         banner(pause=1)
@@ -108,7 +108,7 @@ with sync_playwright() as p:
 
     # 1. demande d'intervention
     login('demandeur', '1/9 · Le DEMANDEUR (production) se connecte')
-    page.goto(f'{URL}/odoo/action-ofas_gmao.backlog_action/new')
+    page.goto(f'{URL}/odoo/action-ofas_gmao.backlog_corrective_action/new')
     page.wait_for_selector('.o_form_view')
     settle()
     banner(f'2/9 · Demande d\'intervention sur le convoyeur {EQUIPMENT.strip(" -")}', 2)

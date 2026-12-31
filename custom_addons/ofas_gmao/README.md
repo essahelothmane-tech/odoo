@@ -46,6 +46,12 @@ Rôles (fiche utilisateur, ligne « Maintenance ») : demandeur (aucun rôle), T
 Circuit : DI nouvelle → Créé → En cours de préparation → Sous-planification → Planifié → En cours →
 Terminé → Clôturé. Aucune étape ne se saute. Les OT issus d'une gamme naissent « Planifié ».
 
+## Ordres de travail et demandes d'intervention
+
+Un préventif est directement un ordre de travail : il n'a jamais le statut de demande d'intervention.
+Une demande d'intervention est toujours corrective et devient un OT correctif à sa validation.
+Le backlog et l'historique ont chacun deux rubriques : préventif et correctif.
+
 ## Pièces
 
 Chaque OT porte ses pièces et ressources. Pour un article géré en stock, l'OT montre la quantité

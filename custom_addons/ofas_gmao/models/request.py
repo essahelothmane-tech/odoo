@@ -19,7 +19,7 @@ class MaintenanceRequest(models.Model):
     ofas_location_id = fields.Many2one(related='equipment_id.ofas_location_id', store=True)
     ofas_criticality = fields.Selection(related='equipment_id.ofas_criticality', store=True)
     ofas_status = fields.Selection(
-        STATUSES, 'Statut', default='di_new', required=True, index=True, tracking=True, copy=False)
+        STATUSES, 'Statut', default=lambda self: self._default_ofas_status(), required=True, index=True, tracking=True, copy=False)
     ofas_wait = fields.Selection(WAITS, 'En attente de', tracking=True, copy=False)
     # préparation
     ofas_technical_description = fields.Text('Description technique')
@@ -49,6 +49,22 @@ class MaintenanceRequest(models.Model):
     ofas_anomaly_ids = fields.One2many(
         'maintenance.request', 'ofas_source_request_id', 'Demandes issues de la check-list', readonly=True)
     ofas_anomaly_count = fields.Integer('Anomalies', compute='_compute_ofas_anomaly_count')
+
+    def _default_ofas_status(self):
+        # un préventif est un ordre de travail : il ne passe pas par une demande d'intervention
+        return 'cree' if self.env.context.get('default_maintenance_type') == 'preventive' else 'di_new'
+
+    @api.constrains('maintenance_type', 'ofas_status')
+    def _check_ofas_preventive_status(self):
+        for request in self:
+            if request.maintenance_type == 'preventive' and request.ofas_status in ('di_new', 'di_refused'):
+                raise ValidationError("Une demande d'intervention est toujours corrective.")
+
+    def _creation_message(self):
+        self.ensure_one()
+        if self.maintenance_type == 'preventive':
+            return "Ordre de travail préventif créé"
+        return "Demande d'intervention créée"
 
     @api.depends('ofas_anomaly_ids')
     def _compute_ofas_anomaly_count(self):
@@ -114,10 +130,15 @@ class MaintenanceRequest(models.Model):
         for vals in vals_list:
             if not planner:
                 # un demandeur ou un technicien n'ouvre qu'une demande d'intervention
-                if vals.get('ofas_status', 'di_new') != 'di_new' or vals.get('state', 'normal') != 'normal':
+                kind = vals.get('maintenance_type') or self.env.context.get('default_maintenance_type')
+                if (kind == 'preventive' or vals.get('ofas_status', 'di_new') != 'di_new'
+                        or vals.get('state', 'normal') != 'normal'):
                     raise UserError("Vous pouvez seulement créer une demande d'intervention.")
                 vals['ofas_status'] = 'di_new'
             vals.setdefault('ofas_status', self._ofas_initial_status(vals))
+            kind = vals.get('maintenance_type') or self.env.context.get('default_maintenance_type')
+            if kind == 'preventive' and vals['ofas_status'] == 'di_new':
+                vals['ofas_status'] = 'cree'
         requests = super().create(vals_list)
         for request in requests.filtered(lambda r: not r.ofas_ref):
             code = 'ofas.ot.preventive' if request.maintenance_type == 'preventive' else 'ofas.ot.corrective'

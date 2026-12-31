@@ -15,9 +15,30 @@
     <menuitem id="menu_program" name="Programme annuel" parent="maintenance.menu_maintenance_configuration"
               action="program_action" sequence="11"/>
     <menuitem id="menu_backlog" groups="group_inspector" name="Backlog" parent="maintenance.menu_maintenance_title"
-              action="backlog_action" sequence="1"/>
+              sequence="1"/>
     <menuitem id="menu_history" groups="group_inspector" name="Historique" parent="maintenance.menu_maintenance_title"
-              action="history_action" sequence="1"/>
+              sequence="1"/>
+    <!-- les rubriques ouvraient une liste unique avant la séparation préventif / correctif -->
+    <record id="menu_backlog" model="ir.ui.menu">
+        <field name="action" eval="False"/>
+    </record>
+    <record id="menu_history" model="ir.ui.menu">
+        <field name="action" eval="False"/>
+    </record>
+    <menuitem id="menu_backlog_preventive" name="OT préventifs" parent="menu_backlog"
+              action="backlog_preventive_action" sequence="1"/>
+    <menuitem id="menu_backlog_corrective" name="DI et OT correctifs" parent="menu_backlog"
+              action="backlog_corrective_action" sequence="2"/>
+    <menuitem id="menu_history_preventive" name="OT préventifs" parent="menu_history"
+              action="history_preventive_action" sequence="1"/>
+    <menuitem id="menu_history_corrective" name="OT correctifs" parent="menu_history"
+              action="history_corrective_action" sequence="2"/>
+    <!-- l'entrée native s'appelle « Demandes de maintenance », préventif compris -->
+    <record id="maintenance.menu_m_request_form" model="ir.ui.menu">
+        <field name="active" eval="False"/>
+    </record>
+    <menuitem id="menu_all_orders" name="Tous les OT et DI" parent="maintenance.menu_m_request"
+              action="maintenance.hr_equipment_request_action" sequence="1"/>
     <menuitem id="menu_gamme" groups="group_inspector" name="Gammes préventives" parent="maintenance.menu_maintenance_title"
               action="gamme_action" sequence="2"/>
     <menuitem id="menu_location" groups="group_inspector" name="Arborescence" parent="maintenance.menu_maintenance_title"

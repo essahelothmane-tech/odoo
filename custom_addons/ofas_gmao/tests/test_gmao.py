@@ -170,7 +170,7 @@ class TestOfasGmao(TransactionCase):
         self.assertEqual(len(monthly.request_ids), 13)
         self.assertEqual(early.ofas_program_year, year)
         self.assertEqual(len(january.request_ids), 12)
-        domain = self.env.ref('ofas_gmao.backlog_action').domain
+        domain = self.env.ref('ofas_gmao.backlog_preventive_action').domain
         backlog = self.env['maintenance.request'].search(Domain(ast.literal_eval(domain)))
         self.assertFalse(backlog & gammes.request_ids.filtered(lambda r: r.ofas_due_date.month == 12))
         # l'échéance de cette année reste à générer, celles de l'année programmée sont sautées
@@ -180,6 +180,22 @@ class TestOfasGmao(TransactionCase):
         count = len((gammes | monthly).request_ids)
         self.env['ofas.program'].create({'year': year}).action_generate()
         self.assertEqual(len((gammes | monthly).request_ids), count)
+
+    def test_preventive_orders_are_not_intervention_requests(self):
+        Request = self.env['maintenance.request'].with_context(default_maintenance_type='preventive')
+        order = Request.create({
+            'name': 'Ronde exemple', 'equipment_id': self.equipment.id, 'ofas_status': 'di_new'})
+        self.assertEqual(order.ofas_status, 'cree')
+        self.assertEqual(order._creation_message(), "Ordre de travail préventif créé")
+        with self.assertRaises(ValidationError):
+            order.with_context(default_maintenance_type=False).sudo().write({'ofas_status': 'di_new'})
+        demand = self.env['maintenance.request'].create(
+            {'name': 'Panne exemple', 'equipment_id': self.equipment.id, 'maintenance_type': 'corrective'})
+        self.assertEqual(demand.ofas_status, 'di_new')
+        for kind, expected in (('preventive', order), ('corrective', demand)):
+            domain = Domain(ast.literal_eval(self.env.ref(f'ofas_gmao.backlog_{kind}_action').domain))
+            self.assertEqual(self.env['maintenance.request'].search(
+                domain & Domain('id', 'in', (order | demand).ids)), expected)
 
     def test_annual_program_daily_on_one_month(self):
         year = self.today.year + 1
